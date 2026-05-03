@@ -1,2 +1,3 @@
 src/data/*.npy filter=lfs diff=lfs merge=lfs -text
-src/data/proteinGroups_4pl_*.parquet filter=lfs diff=lfs merge=lfs -text
+src/result/**/*.pt filter=lfs diff=lfs merge=lfs -text
+src/result/**/*.parquet filter=lfs diff=lfs merge=lfs -text

@@ -15,6 +15,15 @@
 - `doc/data_processing/cv5fold_split.md`:cv5fold split worklog。
 - `doc/data_processing/fit_4pl.md`:4PL fit worklog。
 - `src/analysis/replicate_noise/`:inter-replicate fit_Tm 噪音分析(`compute.py` 用兩個 collapse 規則計算每 protein 的 4 個 fit param 跨量測 std,輸出 4 份 CSV + summary.json + replicate_noise.md)。技術 collapsed 後全集 Tm_std median = 1.36 °C(raw 規則 1.45 °C),per-organism median 跨 0.009 – 3.65 °C(Homo sapiens 最高、Geobacillus stearothermophilus 最低)。
+- `src/scripts/train_4pl_predictor.py`:ESM-C 600M embedding → 4 個 4PL 參數的 MLP 回歸預測器(shared trunk + 4 per-param head)。5-fold group-aware CV;每 outer fold 各跑 50 trial Optuna(TPE + MedianPruner)搜 architecture / lr / weight_decay / batch_size,用 inner_val 做 early stopping,outer test 只用於 OOF 預測(無 leakage)。`--residual` 把 target 改為扣 per-organism mean 的殘差;`--use-conditions` 把 strain_tissue / cells_or_lysate / lysis_conditions one-hot 串到 input。
+- `src/result/predict_4pl/{row_level,protein_level}/`:baseline ablation(ESM-C only,raw target z-space)的 OOF predictions / per-fold model 權重 / best params / target stats / metrics。row_level Tm R²=0.589 RMSE=6.07 °C Spearman=0.476;protein_level Tm R²=0.647 RMSE=6.07 °C Spearman=0.601。
+- `src/result/predict_4pl_residual/{row_level,protein_level}/`:residual ablation(target − per-organism mean)。row_level Tm R²=0.701 RMSE=5.19 °C Spearman=0.568;protein_level Tm R²=0.784 RMSE=4.75 °C Spearman=0.710。
+- `src/result/predict_4pl_residual_with_conditions/row_level/`:residual + 條件特徵 ablation。Tm R²=0.761 RMSE=4.63 °C Spearman=0.739。
+- `doc/data_processing/predict_4pl.md`:predictor worklog,含 5 ablation 結果表與 3 個 result 目錄的指令對應。
+
+### Changed
+
+- `.gitattributes`:新增 `src/result/**/*.pt` 與 `src/result/**/*.parquet` 的 Git LFS 規則(model 權重與 OOF predictions);移除 prior commit 已不存在的 `src/data/proteinGroups_4pl_*.parquet` 規則。
 
 ## [0.1.0] - 2026-05-03
 
