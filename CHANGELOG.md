@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- `src/data/raw_proteinGroups_meta.parquet` 新增 `mmseqs_cluster_id`(string)與 `cv_fold`(int8, 0–4)兩欄,schema 37 → 39 欄。MMseqs2 `easy-cluster --min-seq-id 0.3 -c 0.8 --cov-mode 0 --cluster-mode 0` 把 57,110 unique sequence 切成 26,460 cluster;同 cluster 必同 fold,greedy LPT-like 同時平衡 row 數與 organism 分佈(各 fold 62,415–62,416 row,std/mean ≈ 0)。下游可直接拿 `cv_fold` 做 group-aware 5-fold CV,fold 之間 sequence identity ≤ 30%,避免 homology data leakage。
+- `src/scripts/build_mmseqs_cv5fold.py`:MMseqs2 cluster + 5-fold split 建置腳本(處理 Cygwin build 的 result2flat seg fault 與 CRLF TSV)。
+- `doc/data_processing/cv5fold_split.md`:cv5fold split worklog。
+
 ## [0.1.0] - 2026-05-03
 
 ### Added

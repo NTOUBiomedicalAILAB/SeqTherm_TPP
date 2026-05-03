@@ -12,6 +12,9 @@ src/data/*.partial.npy
 # parquet 的 xlsx 視圖,衍生物,不入庫
 src/data/raw_proteinGroups_meta.xlsx
 
+# 改寫前快照(只存本地當保險,不入庫)
+src/data/raw_proteinGroups_meta.backup_*.parquet
+
 # Python
 __pycache__/
 *.pyc
