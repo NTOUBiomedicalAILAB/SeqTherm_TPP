@@ -9,8 +9,11 @@
 ### Added
 
 - `src/data/raw_proteinGroups_meta.parquet` 新增 `mmseqs_cluster_id`(string)與 `cv_fold`(int8, 0–4)兩欄,schema 37 → 39 欄。MMseqs2 `easy-cluster --min-seq-id 0.3 -c 0.8 --cov-mode 0 --cluster-mode 0` 把 57,110 unique sequence 切成 26,460 cluster;同 cluster 必同 fold,greedy LPT-like 同時平衡 row 數與 organism 分佈(各 fold 62,415–62,416 row,std/mean ≈ 0)。下游可直接拿 `cv_fold` 做 group-aware 5-fold CV,fold 之間 sequence identity ≤ 30%,避免 homology data leakage。
+- `src/data/raw_proteinGroups_meta.parquet` 新增 `fit_baseline / fit_plateau / fit_slope / fit_Tm / fit_R2 / fit_status` 六欄,schema 39 → 45 欄。每 row 用 `scipy.optimize.curve_fit` 擬合 4PL 模型 `f(T) = baseline + (plateau - baseline) / (1 + exp(-slope * (T - Tm)))`,以 7 級 QC status 標記擬合品質(優先序:converge_fail → r2_below_threshold → baseline_out_of_range → slope_at_bound → plateau_at_bound → tm_out_of_range → ok)。**162,268 列(52%)`fit_status='ok'`**,可作下游監督學習的乾淨 label。
 - `src/scripts/build_mmseqs_cv5fold.py`:MMseqs2 cluster + 5-fold split 建置腳本(處理 Cygwin build 的 result2flat seg fault 與 CRLF TSV)。
+- `src/scripts/fit_4pl.py`:per-row 4PL 擬合腳本(joblib 平行,寬 bounds 確保收斂 + 嚴 QC flag 撞界 fit;312k 列 ~2.4 min)。
 - `doc/data_processing/cv5fold_split.md`:cv5fold split worklog。
+- `doc/data_processing/fit_4pl.md`:4PL fit worklog。
 
 ## [0.1.0] - 2026-05-03
 
