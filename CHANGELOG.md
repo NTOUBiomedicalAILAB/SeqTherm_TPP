@@ -14,6 +14,7 @@
 - `src/scripts/fit_4pl.py`:per-row 4PL 擬合腳本(joblib 平行,寬 bounds 確保收斂 + 嚴 QC flag 撞界 fit;312k 列 ~2.4 min)。
 - `doc/data_processing/cv5fold_split.md`:cv5fold split worklog。
 - `doc/data_processing/fit_4pl.md`:4PL fit worklog。
+- `src/analysis/replicate_noise/`:inter-replicate fit_Tm 噪音分析(`compute.py` 用兩個 collapse 規則計算每 protein 的 4 個 fit param 跨量測 std,輸出 4 份 CSV + summary.json + replicate_noise.md)。技術 collapsed 後全集 Tm_std median = 1.36 °C(raw 規則 1.45 °C),per-organism median 跨 0.009 – 3.65 °C(Homo sapiens 最高、Geobacillus stearothermophilus 最低)。
 
 ## [0.1.0] - 2026-05-03
 
