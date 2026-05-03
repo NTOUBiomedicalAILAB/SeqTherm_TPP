@@ -1,0 +1,31 @@
+# Claude Code local config
+.claude/
+CLAUDE.md
+
+# Raw data (third-party paper supplementaries — not redistributable)
+src/data/Meltome_atlas/
+src/data/Sridharan_ATP/
+
+# ESM embedding partial checkpoints (the final .npy goes to LFS via .gitattributes)
+src/data/*.partial.npy
+
+# parquet 的 xlsx 視圖,衍生物,不入庫
+src/data/raw_proteinGroups_meta.xlsx
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
