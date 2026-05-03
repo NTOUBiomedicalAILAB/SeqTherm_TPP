@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-05-04
+
 ### Added
 
 - `src/data/raw_proteinGroups_meta.parquet` 新增 `mmseqs_cluster_id`(string)與 `cv_fold`(int8, 0–4)兩欄,schema 37 → 39 欄。MMseqs2 `easy-cluster --min-seq-id 0.3 -c 0.8 --cov-mode 0 --cluster-mode 0` 把 57,110 unique sequence 切成 26,460 cluster;同 cluster 必同 fold,greedy LPT-like 同時平衡 row 數與 organism 分佈(各 fold 62,415–62,416 row,std/mean ≈ 0)。下游可直接拿 `cv_fold` 做 group-aware 5-fold CV,fold 之間 sequence identity ≤ 30%,避免 homology data leakage。
@@ -39,5 +41,6 @@
 - `requirements.txt`:鎖定推論環境依賴(torch 2.7+cu128、esm 3.2.1 等)。
 - `.gitattributes`:以 Git LFS 追蹤 `src/data/*.npy`。
 
-[Unreleased]: http://100.124.213.119:6610/SeqTherm_TPP/~compare?from=v0.1.0&to=main
+[Unreleased]: http://100.124.213.119:6610/SeqTherm_TPP/~compare?from=v0.2.0&to=main
+[0.2.0]: http://100.124.213.119:6610/SeqTherm_TPP/~tags/v0.2.0
 [0.1.0]: http://100.124.213.119:6610/SeqTherm_TPP/~tags/v0.1.0
