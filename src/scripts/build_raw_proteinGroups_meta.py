@@ -1,10 +1,11 @@
 """Build src/data/raw_proteinGroups_meta.parquet from Meltome Atlas xlsx files.
 
 來源:
-  - src/data/.Meltome_atlas/proteinGroups_*.xlsx           (60 files, MaxQuant output)
+  - src/data/.Meltome_atlas/proteinGroups_*.xlsx           (59 files post K562_EMBL_OS_TUM hotfix, MaxQuant output)
   - src/data/.Meltome_atlas/41592_2020_801_MOESM3_ESM.xlsx (supplementary metadata)
 
 輸出:src/data/raw_proteinGroups_meta.parquet (37-col schema, per-replicate long form)
+     src/data/.ri_direction_audit.json (per (file, suffix) channel direction)
 
 策略要點:
   1. Reporter intensity 優先用 `Reporter intensity corrected {i} {suffix}`,
@@ -25,22 +26,42 @@
      剝 `sp|XXX|...` / `tr|XXX|...` 前綴只留 accession;過濾 REV__/CON__ decoy/contaminant。
   5. condition 欄全填 'native':Meltome Atlas 訓練集皆為 vehicle/未處理樣本,故統一標記。
   6. sequence 欄全填 null,留待後續 UniProt 階段補。
+  7. **Channel direction unification (2026-05-05 hotfix)**:
+     Meltome Atlas paper (Jarzab et al. 2020, Nature Methods) Methods §"Inference of protein
+     melting points" 規定:「normalize absolute TMT reporter intensities with the reporter
+     intensity corresponding to the lowest temperature channel」(除以最低 T 通道 → 1.0)。
+     Bioconductor TPP package fctSigmoidTR.R 的 sigmoid 公式
+     `(1 - Pl) * 1/(1+exp(-(a/x-b))) + Pl` 從 1.0 降到 Pl(下降型)。
+     兩者共同定義 canonical:RI 隨 T 從 1.0 下降到 Pl。
+     觀察:55/59 個檔的 raw median(RI[9]) / median(RI[0]) > 1(高 T 訊號 > 低 T 訊號 —
+     anti-canonical),其餘 4 檔(全是 body fluids)< 1(canonical)。
+     對策:逐 (file, suffix) 偵測 raw median(RI[9])/median(RI[0]),> 1 即把該 block 的
+     10 個 RI 通道反序寫入 parquet,使寫入 parquet 的 RI[0] 統一對應 TMT126 = 最低 T。
+     反轉後驗證:26 個 HS source_file 同蛋白 cross-file fit_Tm Spearman ρ 全為正
+     (+0.18 ~ +0.77,反轉前 −0.27 ~ +0.70 混合);fit_plateau median 從 ~9 → 0.09(對齊
+     canonical TPP fold-change 預期 ~0.1);fit_status='ok' 比例 52% → 68.6%。
+     audit 結果寫到 .ri_direction_audit.json,parquet 本身不加 schema 欄位。
 """
 from __future__ import annotations
 
 import io
+import json
 import re
 import sys
 from collections import Counter
 from enum import Enum
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC_DIR = ROOT / 'src' / 'data' / '.Meltome_atlas'
 META_FILE = SRC_DIR / '41592_2020_801_MOESM3_ESM.xlsx'
 OUT_PATH = ROOT / 'src' / 'data' / 'raw_proteinGroups_meta.parquet'
+RI_DIRECTION_AUDIT = ROOT / 'src' / 'data' / '.ri_direction_audit.json'
+
+RI_DIRECTION_THRESHOLD = 1.0  # median(RI[9]/RI[0]) > 此值 → anti-canonical → 反轉
 
 META_SHEETS = ('Meltome data set', 'Workflow reproducibility', 'Inter-laborator reproducibility')
 
@@ -171,13 +192,18 @@ def group_fallback_pattern(filename: str, suffix: str) -> str | None:
         return r'^D\.rerio_R\d+$'
     if filename == 'proteinGroups_S.cerevisiae.xlsx':
         return r'^S\.cerevisiae_R\d+$'
-    if filename == 'proteinGroups_K562_cells_EMBL_OS_TUM.xlsx':
-        if 'EMBL' in suffix:
-            return r'^K562_cells_EMBL_R\d+$'
-        if 'OS' in suffix:
-            return r'^K562_cells_OS_R\d+$'
-        if 'TUM' in suffix:
-            return r'^K562_cells_TUM_R\d+$'
+    # 2026-05-04 hotfix:整檔移除 proteinGroups_K562_cells_EMBL_OS_TUM.xlsx,因 EMBL/OS
+    # 兩 lab 子集 Reporter intensity 方向相反(78.4% RI9 < RI0,其他 HS 檔 97.4% RI9 > RI0),
+    # 導致 fit_Tm 與其他 23 個 Homo sapiens 檔同蛋白反相關(Spearman ρ = -0.625)。
+    # xlsx 已從 src/data/.Meltome_atlas/ 刪除,glob 掃不到該檔,以下分支永不觸發。
+    # 保留註解以記錄移除原因(避免未來有人試圖重新加入這份資料而不知問題所在)。
+    # if filename == 'proteinGroups_K562_cells_EMBL_OS_TUM.xlsx':
+    #     if 'EMBL' in suffix:
+    #         return r'^K562_cells_EMBL_R\d+$'
+    #     if 'OS' in suffix:
+    #         return r'^K562_cells_OS_R\d+$'
+    #     if 'TUM' in suffix:
+    #         return r'^K562_cells_TUM_R\d+$'
     return None
 
 
@@ -342,8 +368,24 @@ def assemble_block(filename: str, suffix: str, sub: pd.DataFrame, rest: pd.DataF
     return pd.DataFrame(block, columns=SCHEMA_COLS)
 
 
+def detect_channel_direction(sub: pd.DataFrame, ri_cols: list[str]) -> tuple[str, float, int]:
+    """逐 (file, suffix) 判定 raw RI 是 canonical(下降型)還是 anti-canonical(上升型)。
+
+    回傳 (direction, median_ratio, n_rows_used)。direction ∈ {'canonical', 'anti_canonical'}。
+    """
+    arr = sub[ri_cols].fillna(0).to_numpy(dtype=float)
+    valid = arr[:, 0] > 0
+    if not valid.any():
+        return 'canonical', float('nan'), 0
+    ratios = arr[valid, -1] / arr[valid, 0]
+    median_ratio = float(np.nanmedian(ratios))
+    direction = 'anti_canonical' if median_ratio > RI_DIRECTION_THRESHOLD else 'canonical'
+    return direction, median_ratio, int(valid.sum())
+
+
 def process_file(path: Path, meta: dict[str, dict],
                  ri_source_log: dict[tuple[str, str], str],
+                 ri_direction_log: dict[tuple[str, str], dict],
                  match_log: list[dict]) -> pd.DataFrame:
     """Read one xlsx, expand to per-replicate long form, and return DataFrame matching SCHEMA_COLS."""
     header = pd.read_excel(path, nrows=0)
@@ -393,6 +435,19 @@ def process_file(path: Path, meta: dict[str, dict],
             continue
         rest = rest[valid]
         sub = sub.loc[rest.index]
+
+        # Channel direction unification (見 module docstring 第 7 點)
+        direction, median_ratio, n_used = detect_channel_direction(sub, ri_cols)
+        ri_direction_log[(path.name, suffix)] = {
+            'direction': direction,
+            'median_ri9_over_ri0': median_ratio,
+            'n_rows_for_decision': n_used,
+            'n_rows_kept': int(len(sub)),
+        }
+        if direction == 'anti_canonical':
+            sub_arr = sub.to_numpy()
+            sub = pd.DataFrame(sub_arr[:, ::-1], columns=ri_cols, index=sub.index)
+
         blocks.append(assemble_block(path.name, suffix, sub, rest, ri_cols, metadata))
 
     if not blocks:
@@ -436,6 +491,19 @@ def report_ri_sources(ri_source_log: dict[tuple[str, str], str]) -> None:
         print(f'    {filename:62s} | {suffix}')
 
 
+def report_ri_direction(ri_direction_log: dict[tuple[str, str], dict]) -> None:
+    counts = Counter(info['direction'] for info in ri_direction_log.values())
+    print('\n=== Channel direction per (file, suffix) ===')
+    print(f'  canonical (RI[9]/RI[0] ≤ {RI_DIRECTION_THRESHOLD}): {counts.get("canonical", 0)}')
+    print(f'  anti_canonical (RI[9]/RI[0] >  {RI_DIRECTION_THRESHOLD}, channels reversed): '
+          f'{counts.get("anti_canonical", 0)}')
+    canonical_pairs = [(k, v) for k, v in ri_direction_log.items() if v['direction'] == 'canonical']
+    if canonical_pairs:
+        print('  canonical (未反轉) (file, suffix) 與 median(RI[9]/RI[0]):')
+        for (filename, suffix), info in sorted(canonical_pairs):
+            print(f'    {filename:62s} | {suffix:40s} | ratio={info["median_ri9_over_ri0"]:.3f}')
+
+
 def report_match_modes(match_log: list[dict]) -> None:
     print('\n=== metadata match modes ===')
     print(Counter(m['mode'] for m in match_log))
@@ -476,10 +544,11 @@ def main() -> None:
 
     print(f'\nprocessing {len(files)} xlsx files...')
     ri_source_log: dict[tuple[str, str], str] = {}
+    ri_direction_log: dict[tuple[str, str], dict] = {}
     match_log: list[dict] = []
     parts: list[pd.DataFrame] = []
     for i, path in enumerate(files, 1):
-        block = process_file(path, meta, ri_source_log, match_log)
+        block = process_file(path, meta, ri_source_log, ri_direction_log, match_log)
         parts.append(block)
         print(f'  [{i:2d}/{len(files)}] {path.name:62s} -> {len(block)} rows')
 
@@ -488,6 +557,7 @@ def main() -> None:
     print(f'\ntotal rows: {len(big)}')
 
     report_ri_sources(ri_source_log)
+    report_ri_direction(ri_direction_log)
     report_match_modes(match_log)
     report_organism_counts(big)
 
@@ -495,6 +565,13 @@ def main() -> None:
     big.to_parquet(OUT_PATH, index=False)
     size_mb = OUT_PATH.stat().st_size / 1024 / 1024
     print(f'\nwrote {OUT_PATH} ({size_mb:.1f} MB)')
+
+    # 寫 channel direction audit JSON
+    audit_payload = {
+        f'{file}__{suffix}': info for (file, suffix), info in sorted(ri_direction_log.items())
+    }
+    RI_DIRECTION_AUDIT.write_text(json.dumps(audit_payload, indent=2), encoding='utf-8')
+    print(f'wrote {RI_DIRECTION_AUDIT}')
 
 
 if __name__ == '__main__':

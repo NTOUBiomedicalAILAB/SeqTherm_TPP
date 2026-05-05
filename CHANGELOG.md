@@ -6,6 +6,37 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-05-05
+
+Hotfix:Meltome Atlas 資料的兩個方向性問題(K562_EMBL_OS_TUM 內部 lab 矛盾 + 大多數檔 RI channel order 與 canonical 反向)於同一輪 pipeline rerun 中合併處理。Canonical 定義:Meltome Atlas paper(Jarzab et al. 2020, *Nature Methods*)Methods §"Inference of protein melting points" 規定除以最低 T 通道(該通道 → 1.0),Bioconductor TPP package `fctSigmoidTR.R` 的 sigmoid 公式 `(1-Pl)/(1+exp(-(a/x-b))) + Pl` 從 1.0 降到 Pl(下降型)。
+
+### Fixed
+
+- **K562_EMBL_OS_TUM 內部 lab 方向矛盾**:該檔 EMBL + OS lab(共 21,761 列、ok 18,648 列)RI 為下降型(78.4% RI9 < RI0)、TUM lab(12,377 列)為上升型(97.4%),per-lab 同蛋白 fit_Tm vs 其他 HS 檔 Spearman ρ:EMBL=−0.72、OS=−0.71、TUM=+0.60。**3 lab 在同一檔內方向不一致,無法以 per-file unification 處理**,整體移除。
+- **Channel direction unification**(其餘 59 檔):89 個 (file, suffix) pair 中 4 個 canonical(4 個 body fluids 檔)、85 個 anti-canonical(raw RI 隨 channel index 上升,即 RI 0..9 對應的 TMT 標籤順序與假設的 TMT126→131L 相反 — 幾乎全部 cell-line 與非 HS 物種檔)。`build_raw_proteinGroups_meta.py` 加 per (file, suffix) direction detection,anti-canonical block 將 10 個 RI 通道反序寫入 parquet,使 RI[0] 統一對應 TMT126 = 最低 T。修復後 26 個 HS 檔 cross-file 同蛋白 fit_Tm Spearman ρ 全為正(範圍 +0.18 ~ +0.77,修復前 −0.27 ~ +0.70 混合)、body fluids 4 檔對 cell-line 由 ρ −0.08 ~ −0.26 轉為 +0.18 ~ +0.44。
+
+### Removed
+
+- `src/data/.Meltome_atlas/proteinGroups_K562_cells_EMBL_OS_TUM.xlsx`(18.1 MB):整檔移除。
+
+### Changed
+
+- `src/scripts/build_raw_proteinGroups_meta.py`:加 `detect_channel_direction()` 與 `report_ri_direction()`,在 `process_file` 處理每筆 (file, suffix) 後反轉 anti-canonical block 並寫入 `.ri_direction_audit.json`。`group_fallback_pattern` 中 K562_EMBL_OS_TUM 的三段 hardcode 註解保留為 dead code,標註移除原因。
+- `src/data/raw_proteinGroups_meta.parquet`:全 pipeline 重跑(build 含反轉 → fill_uniprot → drop_null_seq → normalize → cv5fold → fit_4pl)。312,078 → **277,940** 列(K562_EMBL_OS_TUM 34,138 列 + sequence 仍 null 540 列);unique Protein ID 58,528 → **56,643**;unique sequence 57,110 → **55,421**;`fit_status='ok'` 162,268(52%)→ **190,526(68.6%)**;5-fold ok %:48–55% → **63–71%**。fit_plateau median 由舊版的 ~9(anti-canonical fit artifact)→ **0.09**(canonical TPP fold-change 預期 ~0.1);fit_Tm median 49 → **50.2 °C**(物理 Tm 分布)。
+- `src/data/raw_proteinGroups_meta.parquet` 的 `cv_fold` 重算:cluster 26,460 → 26,099,5-fold row 數 62,415–62,416 → 55,588(全相等)。
+- `src/data/proteinGroups_esmc600m.npy`:`(312078, 1152)` → `(277940, 1152)` float32,1.37 GB → 1.22 GB。用舊 npy 的 sequence → embedding 對應表 reindex,跳過 GPU 重跑(新 parquet 的所有 unique sequence 都在舊 npy 內;spot-check 5 row 對應正確)。
+- `src/result/predict_4pl/{row_level,protein_level}/`:重訓。Tm row R²=0.563 RMSE=6.08 °C(舊 0.589 / 6.07);protein R²=0.621 RMSE=5.94 °C(舊 0.647 / 6.07)。
+- `src/result/predict_4pl_residual/{row_level,protein_level}/`:重訓。Tm row R²=0.649 RMSE=5.45 °C(舊 0.701 / 5.19);protein R²=0.715 RMSE=5.15 °C(舊 0.784 / 4.75)。
+- `src/result/predict_4pl_residual_with_conditions/row_level/`:重訓。Tm R²=0.692 RMSE=5.10 °C(舊 0.761 / 4.63)。Tm hit_2C 0.397 → 0.399、hit_3C 0.550 → 0.549。0.2.0 的 95% label 為 anti-canonical artifact,雖非物理量但內部一致,模型可學到較高 R²;canonical 後 label 為物理 Tm,跨 cell type / lysate 條件存在真實生物變異,擬合難度增加 — 直接證據:cross-file 同蛋白 fit_Tm 在新版本全正(+0.18 ~ +0.77),舊版本混合(−0.27 ~ +0.70)。
+- `src/analysis/replicate_noise/`:重算 inter-replicate spread。≥2 row 蛋白 raw 32,633 → **38,448**;technical 28,395 → **35,621**;技術 collapsed Tm_std median 1.36 → **1.33 °C**;殘差 median 1.31 → **1.25 °C**。
+- `src/analysis/condition_effect/`:重算 +conditions 前後對照。`n_paired_rows` 162,268 → **190,526**;Tm Spearman_protein Δ +0.088 → **+0.054**;Homo sapiens Spearman_protein Δ +0.359 → **+0.180**(0.2.0 的 +0.359 大量來自 anti-correlated K562_EMBL_OS_TUM label,該檔移除 + 全資料 canonical 化後 Δ 收斂);13 物種 Δρ 全為正(+0.005 ~ +0.205)。
+
+### Added
+
+- `src/data/.ri_direction_audit.json`:per (file, suffix) channel direction detection 結果(direction、median(RI[9]/RI[0])、n_rows_for_decision、n_rows_kept)。
+- 本機快照(不入庫,gitignored):`src/data/raw_proteinGroups_meta.backup_pre_drop_K562_EMBL.parquet`(194 MB)、`src/data/.proteinGroups_esmc600m.backup_pre_drop_K562_EMBL.npy`(1.37 GB)— 移除前的 parquet 與 embedding 快照,作本機追溯用。
+- 文件加 2026-05-05 hotfix 段:`raw_dataset_pipeline.md` / `cv5fold_split.md` / `fit_4pl.md` / `embedding_esmc600m.md` / `predict_4pl.md`,記錄變更原因與新舊數字對照。
+
 ## [0.2.0] - 2026-05-04
 
 ### Added

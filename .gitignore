@@ -14,6 +14,7 @@ src/data/raw_proteinGroups_meta.xlsx
 
 # 改寫前快照(只存本地當保險,不入庫)
 src/data/raw_proteinGroups_meta.backup_*.parquet
+src/data/.proteinGroups_esmc600m.backup_*.npy
 
 # Python
 __pycache__/

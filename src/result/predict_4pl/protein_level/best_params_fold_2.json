@@ -1,8 +1,8 @@
 {
-  "n_layers": 1,
-  "hidden_dim": 258,
-  "dropout": 0.4978074332202772,
-  "lr": 0.002206753997463937,
-  "weight_decay": 4.99681545862006e-06,
-  "batch_size": 1024
+  "n_layers": 3,
+  "hidden_dim": 657,
+  "dropout": 0.23449715702630042,
+  "lr": 0.00124255104371417,
+  "weight_decay": 8.356474262879976e-06,
+  "batch_size": 512
 }

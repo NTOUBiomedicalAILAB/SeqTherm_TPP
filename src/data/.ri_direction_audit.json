@@ -1,0 +1,536 @@
+{
+  "proteinGroups_A.thaliana.xlsx__A.thaliana_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 10.72191579976262,
+    "n_rows_for_decision": 2633,
+    "n_rows_kept": 2778
+  },
+  "proteinGroups_A.thaliana.xlsx__A.thaliana_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 11.170262664165103,
+    "n_rows_for_decision": 2861,
+    "n_rows_kept": 3032
+  },
+  "proteinGroups_A.thaliana.xlsx__A.thaliana_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 8.550059832469087,
+    "n_rows_for_decision": 2693,
+    "n_rows_kept": 2842
+  },
+  "proteinGroups_A.thaliana_P023760.xlsx__P023760_A.thaliana": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 8.56030010383472,
+    "n_rows_for_decision": 2794,
+    "n_rows_kept": 2949
+  },
+  "proteinGroups_B.subtilis.xlsx__B.subtilis_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 6.447498568379405,
+    "n_rows_for_decision": 1277,
+    "n_rows_kept": 1322
+  },
+  "proteinGroups_B.subtilis.xlsx__B.subtilis_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 5.2646007151370675,
+    "n_rows_for_decision": 1327,
+    "n_rows_kept": 1354
+  },
+  "proteinGroups_B.subtilis.xlsx__B.subtilis_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 5.977607432552744,
+    "n_rows_for_decision": 1862,
+    "n_rows_kept": 1878
+  },
+  "proteinGroups_B.subtilis_P023755.xlsx__P023755_B.subtilis": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 5.973702422145329,
+    "n_rows_for_decision": 1877,
+    "n_rows_kept": 1895
+  },
+  "proteinGroups_C.elegans.xlsx__C.elegans_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 3.244485603636976,
+    "n_rows_for_decision": 3489,
+    "n_rows_kept": 3549
+  },
+  "proteinGroups_C.elegans.xlsx__C.elegans_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 3.0235547576301616,
+    "n_rows_for_decision": 4107,
+    "n_rows_kept": 4144
+  },
+  "proteinGroups_C.elegans.xlsx__C.elegans_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 2.7752328026434365,
+    "n_rows_for_decision": 5901,
+    "n_rows_kept": 5903
+  },
+  "proteinGroups_C.elegans_P023758.xlsx__P023758_C.elegans": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 2.76,
+    "n_rows_for_decision": 5927,
+    "n_rows_kept": 5929
+  },
+  "proteinGroups_D.melanogaster.xlsx__D.melanogaster_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 67.88080737959176,
+    "n_rows_for_decision": 1206,
+    "n_rows_kept": 1584
+  },
+  "proteinGroups_D.melanogaster.xlsx__D.melanogaster_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 65.06085176740835,
+    "n_rows_for_decision": 1250,
+    "n_rows_kept": 1604
+  },
+  "proteinGroups_D.melanogaster.xlsx__D.melanogaster_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 69.07646474677259,
+    "n_rows_for_decision": 1297,
+    "n_rows_kept": 1692
+  },
+  "proteinGroups_D.melanogaster_P024081.xlsx__P024081_D.melanogaster": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 68.48798869524258,
+    "n_rows_for_decision": 1361,
+    "n_rows_kept": 1724
+  },
+  "proteinGroups_D.rerio.xlsx__DR_TPP_1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 5.54749144443727,
+    "n_rows_for_decision": 3871,
+    "n_rows_kept": 3871
+  },
+  "proteinGroups_D.rerio.xlsx__DR_TPP_2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 5.519372330998152,
+    "n_rows_for_decision": 3872,
+    "n_rows_kept": 3872
+  },
+  "proteinGroups_D.rerio.xlsx__DR_TPP_3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 5.701963117192148,
+    "n_rows_for_decision": 4067,
+    "n_rows_kept": 4068
+  },
+  "proteinGroups_D.rerio_20180111.xlsx__20180111_D.rerio": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 5.814543149506474,
+    "n_rows_for_decision": 3895,
+    "n_rows_kept": 3896
+  },
+  "proteinGroups_E.coli.xlsx__E.coli_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 12.948178475302324,
+    "n_rows_for_decision": 1595,
+    "n_rows_kept": 1639
+  },
+  "proteinGroups_E.coli.xlsx__E.coli_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 6.792117284842557,
+    "n_rows_for_decision": 1613,
+    "n_rows_kept": 1655
+  },
+  "proteinGroups_E.coli.xlsx__E.coli_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 9.115115808929707,
+    "n_rows_for_decision": 2131,
+    "n_rows_kept": 2134
+  },
+  "proteinGroups_E.coli_AE.xlsx__E.coli_AE_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 6.6451844049921185,
+    "n_rows_for_decision": 1246,
+    "n_rows_kept": 1334
+  },
+  "proteinGroups_E.coli_AE.xlsx__E.coli_AE_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 6.77418482669118,
+    "n_rows_for_decision": 1423,
+    "n_rows_kept": 1495
+  },
+  "proteinGroups_E.coli_AE.xlsx__E.coli_AE_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 6.502547441482685,
+    "n_rows_for_decision": 1361,
+    "n_rows_kept": 1421
+  },
+  "proteinGroups_E.coli_ArcticExpress_P028249.xlsx__P028249_E.coliAE": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 6.3935765166182215,
+    "n_rows_for_decision": 1366,
+    "n_rows_kept": 1433
+  },
+  "proteinGroups_E.coli_P023428.xlsx__P023428_E.coli": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 9.124985363022196,
+    "n_rows_for_decision": 2128,
+    "n_rows_kept": 2130
+  },
+  "proteinGroups_E.coli_cells.xlsx__E.coli_cells_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 22.6038426771864,
+    "n_rows_for_decision": 1522,
+    "n_rows_kept": 1658
+  },
+  "proteinGroups_E.coli_cells.xlsx__E.coli_cells_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 6.830045895666188,
+    "n_rows_for_decision": 1693,
+    "n_rows_kept": 1723
+  },
+  "proteinGroups_E.coli_cells.xlsx__E.coli_cells_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 17.377358886626503,
+    "n_rows_for_decision": 2145,
+    "n_rows_kept": 2175
+  },
+  "proteinGroups_E.coli_cells_P023756.xlsx__P023756_E.coli_cell": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 17.170598010169257,
+    "n_rows_for_decision": 2146,
+    "n_rows_kept": 2177
+  },
+  "proteinGroups_G.stearothermophilus.xlsx__G.stearothermophilus_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 8.203073292746854,
+    "n_rows_for_decision": 738,
+    "n_rows_kept": 772
+  },
+  "proteinGroups_G.stearothermophilus.xlsx__G.stearothermophilus_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 13.105956518225168,
+    "n_rows_for_decision": 739,
+    "n_rows_kept": 776
+  },
+  "proteinGroups_G.stearothermophilus.xlsx__G.stearothermophilus_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 7.123623027721271,
+    "n_rows_for_decision": 1036,
+    "n_rows_kept": 1040
+  },
+  "proteinGroups_G.stearothermophilus_P023439.xlsx__P023429_G.sterarothermophilus": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 6.993559140088703,
+    "n_rows_for_decision": 1037,
+    "n_rows_kept": 1042
+  },
+  "proteinGroups_H.sapiens_A549_P013697.xlsx__H.sapiens_A549_P013697": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 8.664462633307167,
+    "n_rows_for_decision": 6262,
+    "n_rows_kept": 6282
+  },
+  "proteinGroups_H.sapiens_A549_P013701.xlsx__H.sapiens_A549_P013701": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 6.119227391103024,
+    "n_rows_for_decision": 6288,
+    "n_rows_kept": 6308
+  },
+  "proteinGroups_H.sapiens_HEK293_PP018221.xlsx__H.sapiens_HEK293_PP018221": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 7.41923197055892,
+    "n_rows_for_decision": 5494,
+    "n_rows_kept": 5587
+  },
+  "proteinGroups_H.sapiens_HEK293_PP018224.xlsx__H.sapiens_HEK293_PP018224": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 6.603596505457326,
+    "n_rows_for_decision": 5461,
+    "n_rows_kept": 5555
+  },
+  "proteinGroups_H.sapiens_Jurkat_P015963.xlsx__H.sapiens_Jurkat_P015963": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 8.897360144858476,
+    "n_rows_for_decision": 6871,
+    "n_rows_kept": 6983
+  },
+  "proteinGroups_H.sapiens_Jurkat_P015964.xlsx__H.sapiens_Jurkat_P015964": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 13.22814577953929,
+    "n_rows_for_decision": 6538,
+    "n_rows_kept": 6644
+  },
+  "proteinGroups_H.sapiens_K562_P013109.xlsx__H.sapiens_K562_P013109": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 1.0408073070123747,
+    "n_rows_for_decision": 6311,
+    "n_rows_kept": 6800
+  },
+  "proteinGroups_H.sapiens_K562_P013110.xlsx__H.sapiens_K562_P013110": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 14367.333333333334,
+    "n_rows_for_decision": 6615,
+    "n_rows_kept": 6615
+  },
+  "proteinGroups_H.sapiens_K562_P018889.xlsx__H.sapiens_K562_P018889": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 16.12073890687488,
+    "n_rows_for_decision": 6477,
+    "n_rows_kept": 6566
+  },
+  "proteinGroups_H.sapiens_K562_P018890.xlsx__H.sapiens_K562_P018890": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 20.89080459770115,
+    "n_rows_for_decision": 6247,
+    "n_rows_kept": 6401
+  },
+  "proteinGroups_H.sapiens_K562_cells_R1_P018450.xlsx__K562_cells_NP40_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 15.903200560885077,
+    "n_rows_for_decision": 5122,
+    "n_rows_kept": 5570
+  },
+  "proteinGroups_H.sapiens_K562_cells_R2_P018894.xlsx__K562_cells_NP40_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 8.24087473870397,
+    "n_rows_for_decision": 5885,
+    "n_rows_kept": 6029
+  },
+  "proteinGroups_H.sapiens_K562_lysate_R1_P019670.xlsx__K562_lysate_NP40_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 4.183352069167508,
+    "n_rows_for_decision": 6266,
+    "n_rows_kept": 6318
+  },
+  "proteinGroups_H.sapiens_K562_lysate_R2_P019785.xlsx__K562_lysate_NP40_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 3.2494434480349197,
+    "n_rows_for_decision": 6120,
+    "n_rows_kept": 6168
+  },
+  "proteinGroups_H.sapiens_colon_cancer_spheroids_P016043.xlsx__colon_cancer_spheroids_P016043": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 12.183317475420235,
+    "n_rows_for_decision": 6613,
+    "n_rows_kept": 6643
+  },
+  "proteinGroups_H.sapiens_colon_cancer_spheroids_P016046.xlsx__colon_cancer_spheroids_P016046": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 13.373929847426016,
+    "n_rows_for_decision": 6417,
+    "n_rows_kept": 6417
+  },
+  "proteinGroups_H.sapiens_hepatocytes_P013190.xlsx__H.sapiens_hepatocytes_P013190": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 12.450729412895793,
+    "n_rows_for_decision": 4650,
+    "n_rows_kept": 4760
+  },
+  "proteinGroups_H.sapiens_hepatocytes_P013194.xlsx__H.sapiens_hepatocytes_P013194": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 10.592948398541047,
+    "n_rows_for_decision": 4219,
+    "n_rows_kept": 4318
+  },
+  "proteinGroups_H.sapiens_hepatocytes_P013553.xlsx__H.sapiens_hepatocytes_P013553": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 17.696467662801847,
+    "n_rows_for_decision": 3596,
+    "n_rows_kept": 3649
+  },
+  "proteinGroups_H.sapiens_hepatocytes_P013558.xlsx__H.sapiens_hepatocytes_P013558": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 12.472307360158078,
+    "n_rows_for_decision": 3780,
+    "n_rows_kept": 3851
+  },
+  "proteinGroups_H.sapiens_lung_fibroblasts_P017092.xlsx__H.sapiens_lung_fibroblasts_P017092": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 6.25688008575024,
+    "n_rows_for_decision": 5788,
+    "n_rows_kept": 5826
+  },
+  "proteinGroups_H.sapiens_lung_fibroblasts_P017095.xlsx__H.sapiens_lung_fibroblasts_P017095": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 11.771241565997334,
+    "n_rows_for_decision": 5743,
+    "n_rows_kept": 5860
+  },
+  "proteinGroups_M.musculus_BMDC_P019739.xlsx__M.musculus_BMDC_P019739": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 7.555376471218622,
+    "n_rows_for_decision": 5950,
+    "n_rows_kept": 6067
+  },
+  "proteinGroups_M.musculus_BMDC_P019743.xlsx__M.musculus_BMDC_P019743": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 12.456003004076425,
+    "n_rows_for_decision": 5824,
+    "n_rows_kept": 6092
+  },
+  "proteinGroups_M.musculus_liver.xlsx__M.musculus_liver_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 6.734283129805518,
+    "n_rows_for_decision": 2347,
+    "n_rows_kept": 2616
+  },
+  "proteinGroups_M.musculus_liver.xlsx__M.musculus_liver_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 13.545764813527569,
+    "n_rows_for_decision": 2446,
+    "n_rows_kept": 2725
+  },
+  "proteinGroups_M.musculus_liver.xlsx__M.musculus_liver_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 5.327473538012255,
+    "n_rows_for_decision": 4396,
+    "n_rows_kept": 4431
+  },
+  "proteinGroups_M.musculus_liver_P023759.xlsx__P023759_Mouse_liver": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 5.267947247706422,
+    "n_rows_for_decision": 4483,
+    "n_rows_kept": 4522
+  },
+  "proteinGroups_O.antarctica.xlsx__O.antarctica_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 4.917749880346049,
+    "n_rows_for_decision": 1730,
+    "n_rows_kept": 1781
+  },
+  "proteinGroups_O.antarctica.xlsx__O.antarctica_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 5.235616988520365,
+    "n_rows_for_decision": 1907,
+    "n_rows_kept": 1946
+  },
+  "proteinGroups_O.antarctica.xlsx__O.antarctica_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 3.887685795846048,
+    "n_rows_for_decision": 1859,
+    "n_rows_kept": 1895
+  },
+  "proteinGroups_O.antarctica_P028248.xlsx__P028248_O.antarctica": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 3.867837154055012,
+    "n_rows_for_decision": 1878,
+    "n_rows_kept": 1915
+  },
+  "proteinGroups_P.torridus.xlsx__P.torridus_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 19.171495589806433,
+    "n_rows_for_decision": 808,
+    "n_rows_kept": 832
+  },
+  "proteinGroups_P.torridus.xlsx__P.torridus_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 27.596547776658824,
+    "n_rows_for_decision": 820,
+    "n_rows_kept": 855
+  },
+  "proteinGroups_P.torridus.xlsx__P.torridus_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 12.654155495978552,
+    "n_rows_for_decision": 1001,
+    "n_rows_kept": 1004
+  },
+  "proteinGroups_P.torridus_P023430.xlsx__P023430_P.torridus": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 12.84523268757285,
+    "n_rows_for_decision": 998,
+    "n_rows_kept": 1002
+  },
+  "proteinGroups_S.cerevisiae.xlsx__SC_TPP_1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 7.388143449621859,
+    "n_rows_for_decision": 2211,
+    "n_rows_kept": 2211
+  },
+  "proteinGroups_S.cerevisiae.xlsx__SC_TPP_2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 7.651202840294409,
+    "n_rows_for_decision": 2194,
+    "n_rows_kept": 2194
+  },
+  "proteinGroups_S.cerevisiae.xlsx__SC_TPP_3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 7.621807854861862,
+    "n_rows_for_decision": 2188,
+    "n_rows_kept": 2192
+  },
+  "proteinGroups_S.cerevisiae_20171013.xlsx__S.cerevisiae_20171013": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 7.840973017012279,
+    "n_rows_for_decision": 2115,
+    "n_rows_kept": 2118
+  },
+  "proteinGroups_T.thermophilus.xlsx__T.thermophilus_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 3.9304696945502657,
+    "n_rows_for_decision": 1289,
+    "n_rows_kept": 1314
+  },
+  "proteinGroups_T.thermophilus.xlsx__T.thermophilus_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 8.137778830471383,
+    "n_rows_for_decision": 1306,
+    "n_rows_kept": 1348
+  },
+  "proteinGroups_T.thermophilus.xlsx__T.thermophilus_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 3.7445294750687554,
+    "n_rows_for_decision": 1583,
+    "n_rows_kept": 1583
+  },
+  "proteinGroups_T.thermophilus_P023431.xlsx__P023431_T.thermophilus": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 3.7726752809590476,
+    "n_rows_for_decision": 1580,
+    "n_rows_kept": 1581
+  },
+  "proteinGroups_T.thermophilus_cells.xlsx__T.thermophilus_cells_R1": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 3.224475875933372,
+    "n_rows_for_decision": 1373,
+    "n_rows_kept": 1389
+  },
+  "proteinGroups_T.thermophilus_cells.xlsx__T.thermophilus_cells_R2": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 3.97224438281798,
+    "n_rows_for_decision": 1448,
+    "n_rows_kept": 1468
+  },
+  "proteinGroups_T.thermophilus_cells.xlsx__T.thermophilus_cells_R3": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 2.6708642008215056,
+    "n_rows_for_decision": 1664,
+    "n_rows_kept": 1667
+  },
+  "proteinGroups_T.thermophilus_cells_P023757.xlsx__P023757_T.thermophilus_cell": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 2.665385849373307,
+    "n_rows_for_decision": 1650,
+    "n_rows_kept": 1652
+  },
+  "proteinGroups_human_body_fluids_CSF_P014820.xlsx__P014829_CSF": {
+    "direction": "anti_canonical",
+    "median_ri9_over_ri0": 1.1585989511259016,
+    "n_rows_for_decision": 446,
+    "n_rows_kept": 446
+  },
+  "proteinGroups_human_body_fluids_blood_plasma_P014819.xlsx__P014819_blood_plasma": {
+    "direction": "canonical",
+    "median_ri9_over_ri0": 0.556109723642721,
+    "n_rows_for_decision": 872,
+    "n_rows_kept": 872
+  },
+  "proteinGroups_human_body_fluids_breast_milk_P014818.xlsx__P014818_breast_milk": {
+    "direction": "canonical",
+    "median_ri9_over_ri0": 0.7073606764754169,
+    "n_rows_for_decision": 1866,
+    "n_rows_kept": 1866
+  },
+  "proteinGroups_human_body_fluids_saliva_P014425.xlsx__P014425_saliva": {
+    "direction": "canonical",
+    "median_ri9_over_ri0": 0.9496974492251332,
+    "n_rows_for_decision": 1970,
+    "n_rows_kept": 1970
+  },
+  "proteinGroups_human_body_fluids_seminal_plasma_P014428.xlsx__P014428_seminal_plasma": {
+    "direction": "canonical",
+    "median_ri9_over_ri0": 0.8136577723690381,
+    "n_rows_for_decision": 1286,
+    "n_rows_kept": 1286
+  }
+}

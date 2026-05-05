@@ -1,5 +1,18 @@
 # proteinGroups_esmc600m:per-row ESM-C 600M sequence embedding
 
+## 2026-05-05 hotfix:Channel direction unification + K562_EMBL_OS_TUM 移除 後重建
+
+新 parquet 的所有 unique sequence 都已存在於舊 npy 中(K562_EMBL_OS_TUM 整檔丟、其餘 anti-canonical 檔做 RI 通道反轉,sequence 集合對應減少;反轉只動 RI 數值,不影響 sequence)。建立 sequence → embedding 對應表後直接 reindex,新 npy = `(277940, 1152)` float32 = 1.22 GB。spot-check 5 row 對應正確。耗時 < 1 min(IO 為主),GPU 不需重跑。
+
+| 項目 | hotfix 前 (0.2.0) | hotfix 後 (0.2.1) |
+|---|---:|---:|
+| 總列數 | 312,078 | 277,940 |
+| unique sequence | 57,110 | 55,421 |
+| 截斷 (len > 2048) | 1,030 (1.8%) | 972 (1.8%) |
+| .npy 大小 | 1.37 GB | 1.22 GB |
+
+舊 embedding 已備份於 `src/data/.proteinGroups_esmc600m.backup_pre_drop_K562_EMBL.npy`(1.37 GB,隱藏)。
+
 ## 2026-05-03 從 unique sequence 建 row-aligned (N, 1152) float32 array
 
 **輸入**
@@ -25,6 +38,7 @@
 
 **結果**
 - 編碼時間 33.5 min(28.4 seq/s),0 zero row,0 NaN/inf,L2 norm 範圍 0.647–1.902(median 0.957)
+- 1,030 unique sequence 長度 > 2048(1.8%)做 N-terminus truncate;舊 doc 寫的 5,597 / 9.8% 為錯誤統計,以本數為準
 - 同 Protein ID 多 row 的 embedding L2 diff = 0(同 sequence → 同 vector,正確)
 - 不同 Protein ID 之間 L2 distance 觀測值 0.32–1.04(分離度合理)
 

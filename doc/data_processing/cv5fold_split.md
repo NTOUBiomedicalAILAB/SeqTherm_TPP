@@ -1,5 +1,29 @@
 # cv5fold_split:MMseqs2 序列分群 + group-aware 5-fold CV
 
+## 2026-05-05 hotfix:Channel direction unification + K562_EMBL_OS_TUM 移除 後重跑
+
+從 277,940 列 / 55,421 unique sequence 重建(K562_EMBL_OS_TUM 整檔丟、其餘 anti-canonical 檔做 RI 通道反轉,sequence 集合對應變化)。腳本邏輯不變。
+
+| 項目 | hotfix 前 (0.2.0) | hotfix 後 (0.2.1) |
+|---|---:|---:|
+| 總列數 | 312,078 | 277,940 |
+| unique sequence | 57,110 | 55,421 |
+| cluster 數 | 26,460 | 26,099 |
+| singleton cluster | 2,899 | 2,884 |
+| 最大 cluster row 數 | 821 | 1,329 |
+| 5-fold row 數 | 62,415–62,416(std/mean ≈ 0) | 55,588 全相等(std/mean = 0) |
+| 同 cluster 跨 fold | 0 | 0 |
+
+`fit_status='ok'` 列由 162k 增至 191k(通道反轉後 4PL 對下降型 canonical 曲線擬合 R² 較高),per-fold ok 列數對照:
+
+| cv_fold | hotfix 前 ok | hotfix 後 ok | hotfix 後 ok % |
+|---:|---:|---:|---:|
+| 0 | ~33,000 | 39,609 | 71.3% |
+| 1 | ~33,000 | 39,266 | 70.6% |
+| 2 | ~33,000 | 38,507 | 69.3% |
+| 3 | ~33,000 | 38,029 | 68.4% |
+| 4 | ~30,000 | 35,115 | 63.2% |
+
 ## 2026-05-03 加 mmseqs_cluster_id 與 cv_fold 兩欄
 
 **輸入**
