@@ -6,6 +6,18 @@
 
 ## [Unreleased]
 
+### Added
+
+- ESMStabP baseline(Ramos et al.,**preprint**,https://github.com/marcusramos2024/ESMStabP)在 `raw_proteinGroups_meta.parquet`(0.2.1 資料)上重訓,作 SOTA 對比基準。Deviation:用 `cv_fold`(MMseqs group-aware 5-fold)取代他們 train.py 的隨機 KFold;target 用 `fit_Tm`(我們 4PL canonical Tm)。Feature = ESM2 t33 650M layer-33 mean-pool(1280)+ 5 scalar(growth_temp / lysate / cell / thermophilic / nonThermophilic);model = `RandomForestRegressor` default。Per-fold checkpoint 支援續跑。OOF Tm R²=0.638、RMSE=5.527 °C、Spearman=0.591、hit_2C=34.2% — 落在 `predict_4pl`(0.563)與 `predict_4pl_residual`(0.649)之間,**未超越** `predict_4pl_residual_with_conditions`(0.692)。13 物種中 3 個負 R²(D. rerio / M. musculus / G. stearothermophilus)。
+- `src/scripts/build_esm2_t33_embeddings.py`:對 unique sequence 跑 ESM2 t33 650M layer-33 mean-pool,輸出 (n_rows, 1280) row-aligned `src/data/proteinGroups_esm2_t33_650m.npy`(1.36 GB),含 checkpoint 續跑(每 1000 條寫一次)。
+- `src/scripts/run_esmstabp.py`:RF training adapter,讀 ESM2 npy + 衍生 5 scalar(thermophilic 用 ogt_C ≥ 70、nonThermophilic 用 ogt_C ≤ 27,對齊 ESMStabP DeepStabP 訓練資料分布),5-fold OOF 用 `cv_fold` 欄,寫 `src/result/esmstabp/row_level/{oof_predictions.parquet, metrics.json, model_fold_*.joblib, oof_pred_fold_*.npy}`。
+- `doc/baseline/esmstabp.md`:架構對齊、deviation 註記、thermophilic 閾值、13 物種 OGT 落點、pipeline、輸出 schema。
+
+### Changed
+
+- `.gitignore`:加 `external/` 排除 third-party clone(`external/ESMStabP/` 為本 baseline 的原始 repo,不入庫)。
+- `.gitattributes`:加 `src/result/**/*.joblib` LFS 規則(RF 模型每 fold ~550 MB)。
+
 ## [0.2.1] - 2026-05-05
 
 Hotfix:Meltome Atlas 資料的兩個方向性問題(K562_EMBL_OS_TUM 內部 lab 矛盾 + 大多數檔 RI channel order 與 canonical 反向)於同一輪 pipeline rerun 中合併處理。Canonical 定義:Meltome Atlas paper(Jarzab et al. 2020, *Nature Methods*)Methods §"Inference of protein melting points" 規定除以最低 T 通道(該通道 → 1.0),Bioconductor TPP package `fctSigmoidTR.R` 的 sigmoid 公式 `(1-Pl)/(1+exp(-(a/x-b))) + Pl` 從 1.0 降到 Pl(下降型)。

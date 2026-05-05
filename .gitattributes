@@ -1,3 +1,4 @@
 src/data/*.npy filter=lfs diff=lfs merge=lfs -text
 src/result/**/*.pt filter=lfs diff=lfs merge=lfs -text
 src/result/**/*.parquet filter=lfs diff=lfs merge=lfs -text
+src/result/**/*.joblib filter=lfs diff=lfs merge=lfs -text

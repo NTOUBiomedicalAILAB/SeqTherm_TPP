@@ -33,3 +33,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Third-party / external repos (clone for baseline comparison only, not maintained here)
+external/
