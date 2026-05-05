@@ -14,10 +14,16 @@
 
 對 4 個 fit param(baseline / plateau / slope / Tm)都計算。
 
+額外:對 ESM-C +condition 模型 (predict_4pl_residual_with_conditions) 的 OOF
+預測殘差 (Tm_true - Tm_pred) 也跑同一套 spread,評估加入 condition 後
+能解釋多少 cross-condition spread(原始 tech median > 1 °C 的物種殘差 spread 是否降低)。
+
 輸出:
-  tm_std_per_protein.csv     — 每個有 ≥ 2 measurement 的 Protein ID 一列
-  tm_std_per_organism.csv    — 每個 organism 的 Tm_std median / mean / count
-  summary.json               — 兩 collapse 規則下的 overall 百分位
+  tm_std_per_protein_*.csv          — 每蛋白(原始 fit_Tm)的 spread
+  tm_std_per_organism_*.csv         — 每 organism 的 fit_Tm spread summary
+  tm_residual_std_per_protein_*.csv — 每蛋白(模型殘差)的 spread
+  tm_residual_std_per_organism_*.csv — 每 organism 的殘差 spread summary
+  summary.json                      — 全集百分位(原始 + 殘差,兩 collapse 規則)
 
 執行:.venv/Scripts/python.exe src/analysis/replicate_noise/compute.py
 """
@@ -33,9 +39,14 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[3]
 PARQUET = ROOT / 'src' / 'data' / 'raw_proteinGroups_meta.parquet'
+OOF_PARQUET = ROOT / 'src' / 'result' / 'predict_4pl_residual_with_conditions' / 'row_level' / 'oof_predictions.parquet'
 OUT_DIR = Path(__file__).resolve().parent
 
 PARAM_COLS = ['fit_baseline', 'fit_plateau', 'fit_slope', 'fit_Tm']
+PRED_TO_FIT = {'baseline_pred': 'fit_baseline',
+               'plateau_pred': 'fit_plateau',
+               'slope_pred': 'fit_slope',
+               'Tm_pred': 'fit_Tm'}
 PERCENTILES = [10, 25, 50, 75, 90, 95, 99]
 
 
@@ -43,6 +54,27 @@ def load_ok_rows() -> pd.DataFrame:
     df = pd.read_parquet(PARQUET, columns=['Protein ID', 'organism', 'source_file',
                                             'fit_status', *PARAM_COLS])
     return df[df['fit_status'] == 'ok'].drop(columns='fit_status').reset_index(drop=True)
+
+
+def load_residual_rows(ok_rows: pd.DataFrame) -> pd.DataFrame:
+    """讀 OOF 預測,1:1 對齊 ok_rows,組成 residual = true - pred 的 pseudo-fit DataFrame。
+
+    回傳的欄位名與 ok_rows 一致(Protein ID/organism/source_file/fit_*),但 fit_* 改為殘差,
+    這樣可以直接餵給原本的 collapse / spread pipeline。
+    """
+    pred = pd.read_parquet(OOF_PARQUET)
+    if len(pred) != len(ok_rows):
+        raise ValueError(f'oof rows {len(pred)} != ok rows {len(ok_rows)}')
+    pid_match = (pred['Protein ID'].values == ok_rows['Protein ID'].values).all()
+    if not pid_match:
+        raise ValueError('Protein ID alignment broken between oof predictions and ok rows')
+    if not np.allclose(pred['Tm_true'].values, ok_rows['fit_Tm'].values, atol=1e-3):
+        raise ValueError('Tm_true in oof does not match fit_Tm in ok rows')
+
+    residual = ok_rows[['Protein ID', 'organism', 'source_file']].copy()
+    for pred_col, fit_col in PRED_TO_FIT.items():
+        residual[fit_col] = ok_rows[fit_col].values - pred[pred_col].values
+    return residual
 
 
 def collapse_within_source_file(ok_rows: pd.DataFrame) -> pd.DataFrame:
@@ -116,6 +148,29 @@ def report(label: str, per_protein: pd.DataFrame, per_organism: pd.DataFrame) ->
               f'p90={row["Tm_std_p90"]:.3f}')
 
 
+def run_spread_pipeline(measurements: pd.DataFrame, label: str) -> dict:
+    """跑兩條 collapse rule、印 report、回傳 {raw_*, tech_*} 四個 DataFrame 給 caller 寫檔。"""
+    print(f'\n############ {label} ############')
+
+    raw_per_protein = compute_per_protein_spread(measurements)
+    raw_per_organism = per_organism_summary(raw_per_protein)
+    report(f'{label} :: raw_replicates (no collapse)', raw_per_protein, raw_per_organism)
+
+    collapsed = collapse_within_source_file(measurements)
+    print(f'\nafter collapsing same (Protein ID, source_file): {len(collapsed)} rows')
+    tech_per_protein = compute_per_protein_spread(collapsed)
+    tech_per_organism = per_organism_summary(tech_per_protein)
+    report(f'{label} :: technical_collapsed (per-source_file median)',
+           tech_per_protein, tech_per_organism)
+
+    return {
+        'raw_per_protein': raw_per_protein,
+        'raw_per_organism': raw_per_organism,
+        'tech_per_protein': tech_per_protein,
+        'tech_per_organism': tech_per_organism,
+    }
+
+
 def main() -> None:
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
@@ -126,31 +181,55 @@ def main() -> None:
     ok_rows = load_ok_rows()
     print(f'  ok rows: {len(ok_rows)}, unique Protein ID: {ok_rows["Protein ID"].nunique()}')
 
-    raw_per_protein = compute_per_protein_spread(ok_rows)
-    raw_per_organism = per_organism_summary(raw_per_protein)
-    report('raw_replicates (no collapse)', raw_per_protein, raw_per_organism)
-
-    technical_collapsed = collapse_within_source_file(ok_rows)
-    print(f'\nafter collapsing same (Protein ID, source_file): {len(technical_collapsed)} rows')
-    tech_per_protein = compute_per_protein_spread(technical_collapsed)
-    tech_per_organism = per_organism_summary(tech_per_protein)
-    report('technical_collapsed (per-source_file median)', tech_per_protein, tech_per_organism)
+    fit_results = run_spread_pipeline(ok_rows, label='fit_Tm (raw labels)')
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    tech_per_protein.to_csv(OUT_DIR / 'tm_std_per_protein_technical_collapsed.csv', index=False)
-    raw_per_protein.to_csv(OUT_DIR / 'tm_std_per_protein_raw_replicates.csv', index=False)
-    tech_per_organism.to_csv(OUT_DIR / 'tm_std_per_organism_technical_collapsed.csv', index=False)
-    raw_per_organism.to_csv(OUT_DIR / 'tm_std_per_organism_raw_replicates.csv', index=False)
+    fit_results['raw_per_protein'].to_csv(
+        OUT_DIR / 'tm_std_per_protein_raw_replicates.csv', index=False)
+    fit_results['tech_per_protein'].to_csv(
+        OUT_DIR / 'tm_std_per_protein_technical_collapsed.csv', index=False)
+    fit_results['raw_per_organism'].to_csv(
+        OUT_DIR / 'tm_std_per_organism_raw_replicates.csv', index=False)
+    fit_results['tech_per_organism'].to_csv(
+        OUT_DIR / 'tm_std_per_organism_technical_collapsed.csv', index=False)
+
     summary = {
         'raw_replicates': {
-            'n_proteins_ge_2_measurements': int(len(raw_per_protein)),
-            'percentiles': percentile_table(raw_per_protein),
+            'n_proteins_ge_2_measurements': int(len(fit_results['raw_per_protein'])),
+            'percentiles': percentile_table(fit_results['raw_per_protein']),
         },
         'technical_collapsed': {
-            'n_proteins_ge_2_measurements': int(len(tech_per_protein)),
-            'percentiles': percentile_table(tech_per_protein),
+            'n_proteins_ge_2_measurements': int(len(fit_results['tech_per_protein'])),
+            'percentiles': percentile_table(fit_results['tech_per_protein']),
         },
     }
+
+    if OOF_PARQUET.exists():
+        print(f'\nload {OOF_PARQUET.relative_to(ROOT)}')
+        residual_rows = load_residual_rows(ok_rows)
+        residual_results = run_spread_pipeline(
+            residual_rows, label='residual = fit_Tm − Tm_pred (+condition model OOF)')
+
+        residual_results['raw_per_protein'].to_csv(
+            OUT_DIR / 'tm_residual_std_per_protein_raw_replicates.csv', index=False)
+        residual_results['tech_per_protein'].to_csv(
+            OUT_DIR / 'tm_residual_std_per_protein_technical_collapsed.csv', index=False)
+        residual_results['raw_per_organism'].to_csv(
+            OUT_DIR / 'tm_residual_std_per_organism_raw_replicates.csv', index=False)
+        residual_results['tech_per_organism'].to_csv(
+            OUT_DIR / 'tm_residual_std_per_organism_technical_collapsed.csv', index=False)
+
+        summary['residual_raw_replicates'] = {
+            'n_proteins_ge_2_measurements': int(len(residual_results['raw_per_protein'])),
+            'percentiles': percentile_table(residual_results['raw_per_protein']),
+        }
+        summary['residual_technical_collapsed'] = {
+            'n_proteins_ge_2_measurements': int(len(residual_results['tech_per_protein'])),
+            'percentiles': percentile_table(residual_results['tech_per_protein']),
+        }
+    else:
+        print(f'\n[skip residual block] OOF parquet not found: {OOF_PARQUET}')
+
     (OUT_DIR / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
     print(f'\nwrote outputs under {OUT_DIR}')
 

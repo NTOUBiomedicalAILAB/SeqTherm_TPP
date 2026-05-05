@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `src/analysis/replicate_noise/` 加 OOF residual spread 分析:讀 `predict_4pl_residual_with_conditions/row_level/oof_predictions.parquet`,以同樣 raw / technical_collapsed 兩條 collapse rule 對 4 個 fit param 殘差(`fit_param − pred`)算 per-protein std,輸出 `tm_residual_std_per_{organism,protein}_{raw,technical}.csv`(4 個新檔),`summary.json` 加 `residual_*` 兩段,`replicate_noise.md` 加殘差段。技術 collapsed 全集 fit Tm_std median 1.33 → residual median 1.25 °C(Δ −0.08);Homo sapiens Δ tech median −0.67(條件特徵對該物種多 source_file 的 cross-condition spread 解釋最強)。
+
 ## [0.2.1] - 2026-05-05
 
 Hotfix:Meltome Atlas 資料的兩個方向性問題(K562_EMBL_OS_TUM 內部 lab 矛盾 + 大多數檔 RI channel order 與 canonical 反向)於同一輪 pipeline rerun 中合併處理。Canonical 定義:Meltome Atlas paper(Jarzab et al. 2020, *Nature Methods*)Methods §"Inference of protein melting points" 規定除以最低 T 通道(該通道 → 1.0),Bioconductor TPP package `fctSigmoidTR.R` 的 sigmoid 公式 `(1-Pl)/(1+exp(-(a/x-b))) + Pl` 從 1.0 降到 Pl(下降型)。
