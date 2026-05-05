@@ -8,6 +8,7 @@
 
 ### Added
 
+- `src/analysis/condition_effect/`(新建):paired 對照 `predict_4pl_residual` 與 `predict_4pl_residual_with_conditions` 兩 OOF。190,526 列 row-by-row 配對(`Tm_true` / `outer_fold` 完全一致),per-protein(≥ 2 row,38,448 蛋白)算 pred_std / residual_std / rmse 前後 + Δ;13 物種 Tm Spearman_protein Δ 全為正(範圍 +0.005 ~ +0.205,Mus musculus / Homo sapiens / E. coli 幅度最大)。輸出:`per_protein_paired.csv`、`per_organism_paired.csv`、`per_organism_protein_spearman_Tm.csv`、`summary.json`、`condition_effect.md`。`compute.py` 含 row 對齊驗證 + 4 target × 全集 / per-protein / per-organism 三層指標。
 - `src/analysis/replicate_noise/` 加 OOF residual spread 分析:讀 `predict_4pl_residual_with_conditions/row_level/oof_predictions.parquet`,以同樣 raw / technical_collapsed 兩條 collapse rule 對 4 個 fit param 殘差(`fit_param − pred`)算 per-protein std,輸出 `tm_residual_std_per_{organism,protein}_{raw,technical}.csv`(4 個新檔),`summary.json` 加 `residual_*` 兩段,`replicate_noise.md` 加殘差段。技術 collapsed 全集 fit Tm_std median 1.33 → residual median 1.25 °C(Δ −0.08);Homo sapiens Δ tech median −0.67(條件特徵對該物種多 source_file 的 cross-condition spread 解釋最強)。
 
 ## [0.2.1] - 2026-05-05
