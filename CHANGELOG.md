@@ -14,6 +14,10 @@
 - `src/analysis/condition_effect/`(新建):paired 對照 `predict_4pl_residual` 與 `predict_4pl_residual_with_conditions` 兩 OOF。190,526 列 row-by-row 配對(`Tm_true` / `outer_fold` 完全一致),per-protein(≥ 2 row,38,448 蛋白)算 pred_std / residual_std / rmse 前後 + Δ;13 物種 Tm Spearman_protein Δ 全為正(範圍 +0.005 ~ +0.205,Mus musculus / Homo sapiens / E. coli 幅度最大)。輸出:`per_protein_paired.csv`、`per_organism_paired.csv`、`per_organism_protein_spearman_Tm.csv`、`summary.json`、`condition_effect.md`。`compute.py` 含 row 對齊驗證 + 4 target × 全集 / per-protein / per-organism 三層指標。
 - `src/analysis/replicate_noise/` 加 OOF residual spread 分析:讀 `predict_4pl_residual_with_conditions/row_level/oof_predictions.parquet`,以同樣 raw / technical_collapsed 兩條 collapse rule 對 4 個 fit param 殘差(`fit_param − pred`)算 per-protein std,輸出 `tm_residual_std_per_{organism,protein}_{raw,technical}.csv`(4 個新檔),`summary.json` 加 `residual_*` 兩段,`replicate_noise.md` 加殘差段。技術 collapsed 全集 fit Tm_std median 1.33 → residual median 1.25 °C(Δ −0.08);Homo sapiens Δ tech median −0.67(條件特徵對該物種多 source_file 的 cross-condition spread 解釋最強)。
 
+### Changed
+
+- `src/scripts/train_4pl_predictor.py` → **`src/scripts/train_curve_predictor.py`**(`git mv`,75 % similarity)。引入 `TargetSet` dataclass + `TARGET_SETS` registry,經 `--target-set {4pl,tpp}` 切換 target column / QC column / log-transform 對象 / Huber-vs-MSE / Tm 是直接 column 還是從 a/b 推。預設 `--target-set 4pl` 行為與舊版完全一致(190,526 row、4 個 target、Huber on Tm)。`--target-set tpp` 篩 `tpp_status=='ok'` 的 181,090 row,3 個 target(plateau / a / b),loss 全 MSE,Tm 從 `a/b − 273.15` 推導後存為 OOF 的 `Tm_true` / `Tm_pred` 欄,下游分析讀法統一。Output dir 預設 `src/result/predict_<target_set>/`,可被 `--out-base` 覆寫。Smoke-tested 兩條路徑各 1 trial / 2 epochs / fold 0,schema 對齊。
+
 ## [0.2.1] - 2026-05-05
 
 Hotfix:Meltome Atlas 資料的兩個方向性問題(K562_EMBL_OS_TUM 內部 lab 矛盾 + 大多數檔 RI channel order 與 canonical 反向)於同一輪 pipeline rerun 中合併處理。Canonical 定義:Meltome Atlas paper(Jarzab et al. 2020, *Nature Methods*)Methods §"Inference of protein melting points" 規定除以最低 T 通道(該通道 → 1.0),Bioconductor TPP package `fctSigmoidTR.R` 的 sigmoid 公式 `(1-Pl)/(1+exp(-(a/x-b))) + Pl` 從 1.0 降到 Pl(下降型)。

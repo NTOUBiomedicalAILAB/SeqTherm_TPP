@@ -1,18 +1,24 @@
-"""Train ESM-C 600M embedding -> 4 個 4PL 參數的回歸模型,5-fold + Optuna per fold。
+"""Train ESM-C 600M embedding -> melt-curve 參數的回歸模型,5-fold + Optuna per fold。
+
+支援兩種 target set(`--target-set`):
+  - 4pl: 4 個參數 (fit_baseline / fit_plateau / fit_slope / fit_Tm),Huber loss on Tm。
+         QC 用 fit_status,Tm 是直接 target,從 column 取。
+  - tpp: 3 個參數 (tpp_plateau / tpp_a / tpp_b,Savitski 2014 三參數),全 MSE loss(z-space)。
+         QC 用 tpp_status,Tm = a/b - 273.15,在 metrics 階段從 a/b 推。
 
 Pipeline:
-  1. 載入 parquet + .npy,篩 fit_status='ok',兩種粒度(row-level / protein-level)分別處理
-  2. 對 4 target 套 transform:baseline/Tm 直接 z-score、plateau/slope log 後 z-score
+  1. 載入 parquet + .npy,篩 <qc_col>='ok',兩種粒度(row-level / protein-level)分別處理
+  2. 對 N target 套 transform:`log_idx` 對應的 col 先 log 再 z-score、其餘直接 z-score
      (標準化 stats 在每個 outer fold 的訓練子集計算)
   3. 5-fold outer CV;每 outer fold:
      - inner_val = (outer + 1) % 5,用作 Optuna 的 val
      - Optuna n_trials=50 minimize val total loss,TPESampler + MedianPruner
-     - 用 best_params 重訓 on (cv_fold != outer)(inner val 也納入)
+     - 用 best_params 重訓 on (cv_fold != outer),inner val 給 early stopping
      - 預測 cv_fold == outer → OOF
-  4. Loss:Huber(δ=1.0) on Tm + MSE on baseline/plateau/slope,等權加總(z-space)
-  5. eval:per-target R²/RMSE/MAE,Tm 5°C hit rate,per-organism breakdown
+  4. Loss:Huber(δ=1.0) on `huber_idx` 的 target + MSE on others;等權加總(z-space)
+  5. eval:per-target R²/RMSE/MAE,Tm 2°C / 3°C hit rate,per-organism breakdown
 
-執行:.venv/Scripts/python.exe src/scripts/train_4pl_predictor.py
+執行:.venv/Scripts/python.exe src/scripts/train_curve_predictor.py [--target-set 4pl|tpp] ...
 """
 from __future__ import annotations
 
@@ -22,6 +28,7 @@ import json
 import sys
 from dataclasses import dataclass, asdict
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 import optuna
@@ -35,13 +42,8 @@ from torch import nn
 ROOT = Path(__file__).resolve().parents[2]
 PARQUET = ROOT / 'src' / 'data' / 'raw_proteinGroups_meta.parquet'
 EMBEDDING_NPY = ROOT / 'src' / 'data' / 'proteinGroups_esmc600m.npy'
-OUT_BASE = ROOT / 'src' / 'result' / 'predict_4pl'
 
-TARGET_COLS = ['fit_baseline', 'fit_plateau', 'fit_slope', 'fit_Tm']
-TARGET_NAMES = ['baseline', 'plateau', 'slope', 'Tm']
-LOG_TRANSFORM_TARGETS = {'plateau', 'slope'}
-HUBER_TARGETS = {'Tm'}
-LOG_FLOOR = 1e-3       # plateau 可能 ≤ 0,clamp 後再 log
+LOG_FLOOR = 1e-3       # log 前 clamp 下限,給可能 ≤ 0 的參數(如 4PL plateau)
 
 N_FOLDS = 5
 N_OPTUNA_TRIALS = 50
@@ -51,6 +53,90 @@ PRUNE_WARMUP = 5
 SEED = 42
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+
+
+# ---------- target set 抽象 ----------
+
+
+@dataclass(frozen=True)
+class TargetSet:
+    """一個 melt-curve 參數化方案。
+
+    cols          : parquet column 名(順序就是 model 輸出順序)
+    short_names   : 印給 metrics / output schema 的短名
+    log_idx       : 哪幾個 index 在 z-score 前先取 log(處理量級分布廣的參數)
+    huber_idx     : 哪幾個 index 用 Huber loss(δ=1.0);其他用 MSE。z-space。
+    qc_col        : parquet 上的 QC status 欄,'ok' 為 pass
+    tm_idx        : Tm 是不是直接的 target;若是,給 index;若不是(例如 TPP 從 a/b 推),None
+    derive_tm     : 當 tm_idx is None 時,從 raw target 矩陣 (N, K) 推 Tm 的 callable
+    """
+    name: str
+    cols: tuple[str, ...]
+    short_names: tuple[str, ...]
+    log_idx: tuple[int, ...]
+    huber_idx: tuple[int, ...]
+    qc_col: str
+    tm_idx: int | None
+    derive_tm: Callable[[np.ndarray], np.ndarray] | None = None
+
+    @property
+    def n_targets(self) -> int:
+        return len(self.cols)
+
+    def is_log(self, i: int) -> bool:
+        return i in self.log_idx
+
+    def extract_tm(self, raw_targets: np.ndarray) -> np.ndarray:
+        """從 raw target 矩陣取 Tm(直接 column 或推導)。"""
+        if self.tm_idx is not None:
+            return raw_targets[:, self.tm_idx].astype(np.float64)
+        if self.derive_tm is None:
+            raise ValueError(f'{self.name}: tm_idx is None but derive_tm not set')
+        return self.derive_tm(raw_targets).astype(np.float64)
+
+
+def _derive_tm_tpp(raw_targets: np.ndarray) -> np.ndarray:
+    """TPP 3-param: Tm_C = a/b - 273.15 (a 在 col 1, b 在 col 2)."""
+    return raw_targets[:, 1] / raw_targets[:, 2] - 273.15
+
+
+TARGET_SETS: dict[str, TargetSet] = {
+    '4pl': TargetSet(
+        name='4pl',
+        cols=('fit_baseline', 'fit_plateau', 'fit_slope', 'fit_Tm'),
+        short_names=('baseline', 'plateau', 'slope', 'Tm'),
+        log_idx=(1, 2),       # plateau, slope
+        huber_idx=(3,),       # Tm
+        qc_col='fit_status',
+        tm_idx=3,
+        derive_tm=None,
+    ),
+    'tpp': TargetSet(
+        name='tpp',
+        cols=('tpp_plateau', 'tpp_a', 'tpp_b'),
+        short_names=('plateau', 'a', 'b'),
+        log_idx=(1, 2),       # a, b 跨 4-5 量級
+        huber_idx=(),         # Tm 不是直接 target,loss 全 MSE
+        qc_col='tpp_status',
+        tm_idx=None,
+        derive_tm=_derive_tm_tpp,
+    ),
+}
+
+
+# 由 main() 在啟動時設定;helper functions 讀取(避免層層傳遞)
+_TARGET_SET: TargetSet | None = None
+
+
+def target_set() -> TargetSet:
+    if _TARGET_SET is None:
+        raise RuntimeError('target_set 未設定;main() 應呼叫 _set_target_set 後再進 pipeline')
+    return _TARGET_SET
+
+
+def _set_target_set(ts: TargetSet) -> None:
+    global _TARGET_SET
+    _TARGET_SET = ts
 
 
 # ---------- target transform ----------
@@ -72,16 +158,18 @@ class TargetStats:
 
 def log_if_applicable(targets: np.ndarray) -> np.ndarray:
     out = targets.astype(np.float64).copy()
-    for i, name in enumerate(TARGET_NAMES):
-        if name in LOG_TRANSFORM_TARGETS:
+    ts = target_set()
+    for i in range(ts.n_targets):
+        if ts.is_log(i):
             out[:, i] = np.log(np.maximum(out[:, i], LOG_FLOOR))
     return out
 
 
 def fit_target_stats(targets: np.ndarray, organisms: np.ndarray | None = None) -> TargetStats:
-    """targets: (N, 4) 原始 4PL 參數;organisms 給就走 residual mode。"""
+    """targets: (N, K) 原始 target;organisms 給就走 residual mode。"""
     log_targets = log_if_applicable(targets)
-    log_mask = [name in LOG_TRANSFORM_TARGETS for name in TARGET_NAMES]
+    ts = target_set()
+    log_mask = [ts.is_log(i) for i in range(ts.n_targets)]
     if organisms is None:
         return TargetStats(
             mean=log_targets.mean(axis=0).tolist(),
@@ -96,7 +184,7 @@ def fit_target_stats(targets: np.ndarray, organisms: np.ndarray | None = None) -
         organism_means[org] = per_org_mean.tolist()
         residuals[org_mask] -= per_org_mean
     return TargetStats(
-        mean=[0.0] * len(TARGET_NAMES),
+        mean=[0.0] * ts.n_targets,
         std=residuals.std(axis=0).tolist(),
         log_mask=log_mask,
         organism_means=organism_means,
@@ -105,7 +193,7 @@ def fit_target_stats(targets: np.ndarray, organisms: np.ndarray | None = None) -
 
 def transform_targets(targets: np.ndarray, stats: TargetStats,
                       organisms: np.ndarray | None = None) -> np.ndarray:
-    """4 個 raw target → z-space(residual mode 時先扣 organism mean)。"""
+    """raw target → z-space(residual mode 時先扣 organism mean)。"""
     out = log_if_applicable(targets)
     if stats.organism_means is not None:
         if organisms is None:
@@ -119,7 +207,7 @@ def transform_targets(targets: np.ndarray, stats: TargetStats,
 
 def inverse_transform_targets(z_targets: np.ndarray, stats: TargetStats,
                               organisms: np.ndarray | None = None) -> np.ndarray:
-    """z-space → raw 4PL 參數(residual mode 加回 organism mean)。"""
+    """z-space → raw 參數(residual mode 加回 organism mean)。"""
     out = z_targets.astype(np.float64) * np.array(stats.std) + np.array(stats.mean)
     if stats.organism_means is not None:
         if organisms is None:
@@ -127,8 +215,9 @@ def inverse_transform_targets(z_targets: np.ndarray, stats: TargetStats,
         for org, per_org_mean in stats.organism_means.items():
             org_mask = organisms == org
             out[org_mask] += np.array(per_org_mean)
-    for i, name in enumerate(TARGET_NAMES):
-        if name in LOG_TRANSFORM_TARGETS:
+    ts = target_set()
+    for i in range(ts.n_targets):
+        if ts.is_log(i):
             out[:, i] = np.exp(out[:, i])
     return out.astype(np.float32)
 
@@ -137,10 +226,11 @@ def inverse_transform_targets(z_targets: np.ndarray, stats: TargetStats,
 
 
 class MlpPredictor(nn.Module):
-    """Shared trunk + 4 個 per-param head。"""
+    """Shared trunk + per-param head(數量 = target_set().n_targets)。"""
 
     def __init__(self, input_dim: int, n_layers: int, hidden_dim: int, dropout: float):
         super().__init__()
+        n_targets = target_set().n_targets
         trunk_layers: list[nn.Module] = []
         prev_dim = input_dim
         for _ in range(n_layers):
@@ -153,23 +243,24 @@ class MlpPredictor(nn.Module):
         self.trunk = nn.Sequential(*trunk_layers)
         self.heads = nn.ModuleList([
             nn.Sequential(nn.Linear(prev_dim, 64), nn.ReLU(), nn.Linear(64, 1))
-            for _ in range(len(TARGET_NAMES))
+            for _ in range(n_targets)
         ])
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         shared = self.trunk(x)
         per_head = [head(shared) for head in self.heads]
-        return torch.cat(per_head, dim=1)        # (B, 4)
+        return torch.cat(per_head, dim=1)        # (B, K)
 
 
 # ---------- loss ----------
 
 
 def compute_loss(predictions: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
-    """Huber on Tm + MSE on others;等權加總(z-space)。"""
+    """Huber on `huber_idx` 的 target + MSE on 其他;等權加總(z-space)。"""
+    ts = target_set()
     losses = []
-    for i, name in enumerate(TARGET_NAMES):
-        if name in HUBER_TARGETS:
+    for i in range(ts.n_targets):
+        if i in ts.huber_idx:
             losses.append(nn.functional.huber_loss(predictions[:, i], targets[:, i], delta=1.0))
         else:
             losses.append(nn.functional.mse_loss(predictions[:, i], targets[:, i]))
@@ -385,14 +476,16 @@ def encode_condition_features(df_ok: pd.DataFrame) -> np.ndarray:
 def load_row_level(use_conditions: bool = False
                    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, pd.DataFrame]:
     """回 (features, raw_targets, cv_folds, parquet_row_indices, df_ok)。
-    use_conditions=True 時 features = ESM-C ⨁ one-hot(strain_tissue / cells_or_lysate / lysis_conditions)。"""
+    use_conditions=True 時 features = ESM-C ⨁ one-hot(strain_tissue / cells_or_lysate / lysis_conditions)。
+    QC 欄與 target 欄取自當前 target_set()。"""
+    ts = target_set()
     df = pd.read_parquet(PARQUET)
-    ok_mask = df['fit_status'] == 'ok'
+    ok_mask = df[ts.qc_col] == 'ok'
     ok_indices = np.where(ok_mask)[0]
 
     embeddings_full = np.load(EMBEDDING_NPY)
     embeddings = embeddings_full[ok_indices]
-    raw_targets = df.loc[ok_mask, TARGET_COLS].to_numpy(dtype=np.float64)
+    raw_targets = df.loc[ok_mask, list(ts.cols)].to_numpy(dtype=np.float64)
     cv_folds = df.loc[ok_mask, 'cv_fold'].to_numpy(dtype=np.int64)
     df_ok = df.loc[ok_mask].reset_index(drop=True)
 
@@ -411,20 +504,22 @@ def load_row_level(use_conditions: bool = False
 def aggregate_protein_level(embeddings: np.ndarray, raw_targets: np.ndarray,
                             cv_folds: np.ndarray, df_ok: pd.DataFrame
                             ) -> tuple[np.ndarray, np.ndarray, np.ndarray, pd.DataFrame]:
-    """同 Protein ID collapse:取中位數 fit param,任一 row 的 embedding(同序列必同 emb)、cv_fold(group-aware)。"""
+    """同 Protein ID collapse:取中位數 target,任一 row 的 embedding(同序列必同 emb)、
+    cv_fold(group-aware)。"""
+    ts = target_set()
     df_with_targets = df_ok[['Protein ID', 'organism', 'cv_fold']].copy()
-    for i, col in enumerate(TARGET_COLS):
+    for i, col in enumerate(ts.cols):
         df_with_targets[col] = raw_targets[:, i]
     df_with_targets['_row_in_ok'] = np.arange(len(df_with_targets))
 
     aggregated = (df_with_targets
                   .groupby('Protein ID', as_index=False, sort=False)
-                  .agg({**{col: 'median' for col in TARGET_COLS},
+                  .agg({**{col: 'median' for col in ts.cols},
                         'cv_fold': 'first',
                         'organism': 'first',
                         '_row_in_ok': 'first'}))
     aggregated_embeddings = embeddings[aggregated['_row_in_ok'].to_numpy()]
-    aggregated_targets = aggregated[TARGET_COLS].to_numpy(dtype=np.float64)
+    aggregated_targets = aggregated[list(ts.cols)].to_numpy(dtype=np.float64)
     aggregated_folds = aggregated['cv_fold'].to_numpy(dtype=np.int64)
     aggregated_meta = aggregated[['Protein ID', 'organism', 'cv_fold']].reset_index(drop=True)
     return aggregated_embeddings, aggregated_targets, aggregated_folds, aggregated_meta
@@ -472,11 +567,16 @@ def run_granularity(level_name: str, embeddings: np.ndarray, raw_targets: np.nda
 
 def write_oof_and_metrics(out_dir: Path, true_targets: np.ndarray, pred_targets: np.ndarray,
                           outer_fold_assigned: np.ndarray, meta_df: pd.DataFrame) -> None:
+    ts = target_set()
     pred_df = pd.DataFrame({
         'outer_fold': outer_fold_assigned,
-        **{f'{name}_true': true_targets[:, i] for i, name in enumerate(TARGET_NAMES)},
-        **{f'{name}_pred': pred_targets[:, i] for i, name in enumerate(TARGET_NAMES)},
+        **{f'{name}_true': true_targets[:, i] for i, name in enumerate(ts.short_names)},
+        **{f'{name}_pred': pred_targets[:, i] for i, name in enumerate(ts.short_names)},
     })
+    # TPP 之類沒 Tm column 的 target set,把推導出來的 Tm 也存一欄,下游分析直接讀
+    if ts.tm_idx is None:
+        pred_df['Tm_true'] = ts.extract_tm(true_targets)
+        pred_df['Tm_pred'] = ts.extract_tm(pred_targets)
     if 'Protein ID' in meta_df.columns:
         pred_df.insert(0, 'Protein ID', meta_df['Protein ID'].to_numpy())
     if 'organism' in meta_df.columns:
@@ -487,17 +587,17 @@ def write_oof_and_metrics(out_dir: Path, true_targets: np.ndarray, pred_targets:
     (out_dir / 'metrics.json').write_text(json.dumps(metrics, indent=2), encoding='utf-8')
 
     print(f'\n  OOF metrics ({out_dir.name}):')
-    for name in TARGET_NAMES:
+    for name in ts.short_names:
         block = metrics['per_target'][name]
         print(f'    {name:8s} R²={block["R2"]:.4f}  RMSE={block["RMSE"]:.4f}  MAE={block["MAE"]:.4f}')
-    if 'Tm_hit_2C' in metrics:
-        print(f'    Tm 2°C hit: {metrics["Tm_hit_2C"]:.4f}  3°C hit: {metrics["Tm_hit_3C"]:.4f}')
+    print(f'    Tm 2°C hit: {metrics["Tm_hit_2C"]:.4f}  3°C hit: {metrics["Tm_hit_3C"]:.4f}')
 
 
 def compute_metrics(true_targets: np.ndarray, pred_targets: np.ndarray,
                     organism: pd.Series | None) -> dict:
+    ts = target_set()
     per_target = {}
-    for i, name in enumerate(TARGET_NAMES):
+    for i, name in enumerate(ts.short_names):
         delta = pred_targets[:, i] - true_targets[:, i]
         ss_res = float((delta ** 2).sum())
         ss_tot = float(((true_targets[:, i] - true_targets[:, i].mean()) ** 2).sum())
@@ -508,26 +608,29 @@ def compute_metrics(true_targets: np.ndarray, pred_targets: np.ndarray,
             'MAE': float(np.abs(delta).mean()),
             'Spearman': float(rho),
         }
-    tm_idx = TARGET_NAMES.index('Tm')
-    tm_abs_delta = np.abs(pred_targets[:, tm_idx] - true_targets[:, tm_idx])
+
+    tm_true = ts.extract_tm(true_targets)
+    tm_pred = ts.extract_tm(pred_targets)
+    tm_abs_delta = np.abs(tm_pred - tm_true)
     # 2°C / 3°C 閾值對標 inter-replicate noise(median 1.36 °C),3°C ≈ 2× 噪音為實務常用
-    metrics = {'per_target': per_target,
+    metrics = {'target_set': ts.name,
+               'per_target': per_target,
                'Tm_hit_2C': float((tm_abs_delta <= 2).mean()),
                'Tm_hit_3C': float((tm_abs_delta <= 3).mean())}
     if organism is not None:
         per_organism = {}
         for org_name in sorted(organism.unique()):
             mask = (organism == org_name).to_numpy()
-            tm_delta = pred_targets[mask, tm_idx] - true_targets[mask, tm_idx]
-            ss_res = float((tm_delta ** 2).sum())
-            ss_tot = float(((true_targets[mask, tm_idx] - true_targets[mask, tm_idx].mean()) ** 2).sum())
-            rho, _ = spearmanr(true_targets[mask, tm_idx], pred_targets[mask, tm_idx])
+            tm_delta_o = tm_pred[mask] - tm_true[mask]
+            ss_res = float((tm_delta_o ** 2).sum())
+            ss_tot = float(((tm_true[mask] - tm_true[mask].mean()) ** 2).sum())
+            rho, _ = spearmanr(tm_true[mask], tm_pred[mask])
             per_organism[org_name] = {
                 'n': int(mask.sum()),
                 'Tm_R2': 1.0 - ss_res / ss_tot if ss_tot > 0 else float('nan'),
                 'Tm_Spearman': float(rho),
-                'Tm_hit_2C': float((np.abs(tm_delta) <= 2).mean()),
-                'Tm_hit_3C': float((np.abs(tm_delta) <= 3).mean()),
+                'Tm_hit_2C': float((np.abs(tm_delta_o) <= 2).mean()),
+                'Tm_hit_3C': float((np.abs(tm_delta_o) <= 3).mean()),
             }
         metrics['per_organism'] = per_organism
     return metrics
@@ -539,6 +642,8 @@ def compute_metrics(true_targets: np.ndarray, pred_targets: np.ndarray,
 def main() -> None:
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
     parser = argparse.ArgumentParser()
+    parser.add_argument('--target-set', choices=sorted(TARGET_SETS.keys()), default='4pl',
+                        help='which melt-curve parameterization to predict')
     parser.add_argument('--levels', nargs='+', default=['row_level', 'protein_level'],
                         choices=['row_level', 'protein_level'])
     parser.add_argument('--n-trials', type=int, default=N_OPTUNA_TRIALS)
@@ -548,15 +653,20 @@ def main() -> None:
                         help='predict (target - per-organism mean) instead of raw target')
     parser.add_argument('--use-conditions', action='store_true',
                         help='concat strain_tissue/cells_or_lysate/lysis_conditions one-hot to features (row_level only)')
-    parser.add_argument('--out-base', type=Path, default=OUT_BASE,
-                        help='override output dir (e.g. src/result/predict_4pl_residual)')
+    parser.add_argument('--out-base', type=Path, default=None,
+                        help='override output dir (default: src/result/predict_<target_set>)')
     cli = parser.parse_args()
+
+    _set_target_set(TARGET_SETS[cli.target_set])
+    out_base = cli.out_base or ROOT / 'src' / 'result' / f'predict_{cli.target_set}'
 
     # GPU 加速設定:cudnn benchmark + TF32(MLP 沒卷積,benchmark 沒實際幫助但也不傷)
     torch.backends.cudnn.benchmark = True
     torch.set_float32_matmul_precision('high')
 
     print(f'device: {DEVICE}')
+    print(f'target set: {cli.target_set}  (cols={target_set().cols}, qc={target_set().qc_col})')
+    print(f'out base: {out_base}')
     print(f'load row-level data')
     features_row, raw_row, folds_row, _, df_ok = load_row_level(use_conditions=cli.use_conditions)
     print(f'  row-level: {len(features_row)} samples, feature dim {features_row.shape[1]}')
@@ -564,7 +674,7 @@ def main() -> None:
     if 'row_level' in cli.levels:
         run_granularity('row_level', features_row, raw_row, folds_row, df_ok,
                         n_trials=cli.n_trials, max_epochs=cli.max_epochs, folds=cli.folds,
-                        out_base=cli.out_base, use_residual=cli.residual)
+                        out_base=out_base, use_residual=cli.residual)
 
     if 'protein_level' in cli.levels:
         if cli.use_conditions:
@@ -575,7 +685,7 @@ def main() -> None:
             print(f'\n  protein-level: {len(embeddings_p)} samples')
             run_granularity('protein_level', embeddings_p, raw_p, folds_p, meta_p,
                             n_trials=cli.n_trials, max_epochs=cli.max_epochs, folds=cli.folds,
-                            out_base=cli.out_base, use_residual=cli.residual)
+                            out_base=out_base, use_residual=cli.residual)
 
 
 if __name__ == '__main__':
