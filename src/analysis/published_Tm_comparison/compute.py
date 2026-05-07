@@ -1,4 +1,4 @@
-"""比較 Meltome Atlas 發表 Tm vs 我們 fit_Tm vs 模型預測 Tm。
+"""比較 Meltome Atlas 發表 Tm vs 我們 fit_Tm / TPP_Tm / 模型預測 Tm。
 
 published Tm 來源:Jarzab et al. 2020 supplementary Table S2
   41592_2020_801_MOESM4_ESM.xlsx,77 個 sheet ma_0001-ma_0077,每個 sheet
@@ -10,14 +10,19 @@ dataset 對齊靠 PRIDE project ID (P\\d{6}|PP\\d{6}|\\d{8}):從 S1 (MOESM3) 的
 的 source_file 用 project_id join。ma_0006 (G.stearothermophilus) 的 project_id
 P023429 在 Meltome S1 與我們資料 P023439 不一致(疑似 paper typo),不納入比較。
 
+兩個 target set 各跑完整對比(以 published_Tm 為 reference):
+  4pl: 篩 fit_status=='ok',fit_Tm 為直接 fit、predict_4pl{,_residual,_*_with_conditions} OOF Tm_pred
+  tpp: 篩 tpp_status=='ok',tpp_Tm 為直接 fit、predict_tpp{,_residual,_*_with_conditions} OOF Tm_pred
+
 輸出:
-  paired_per_protein.parquet — 逐 row paired (published_Tm, fit_Tm, Tm_pred×3)
-  metrics.json — 三組對比的 RMSE/MAE/Pearson/Spearman/hit_2C/hit_3C
+  paired_per_row_<set>.parquet — 各 set 的 paired (published_Tm, fit_*_Tm, pred_*…)
+  metrics.json                 — 各 set overall + per-organism RMSE/MAE/bias/Pearson/Spearman/hit
 """
 from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -34,11 +39,31 @@ PREDICT_DIR = ROOT / 'src' / 'result'
 OUT_DIR = ROOT / 'src' / 'analysis' / 'published_Tm_comparison'
 
 PROJECT_ID_RE = re.compile(r'(P{1,2}\d{6}|\d{8})')
-MODEL_VARIANTS = [
-    'predict_4pl',
-    'predict_4pl_residual',
-    'predict_4pl_residual_with_conditions',
-]
+
+
+@dataclass(frozen=True)
+class TargetPath:
+    """一個 target set 的 QC 欄、直接 fit Tm 欄、與預測模型 variant 子目錄名。"""
+    name: str                    # '4pl' / 'tpp'
+    qc_col: str                  # parquet QC status column
+    fit_tm_col: str              # parquet 上的直接 fit Tm column
+    variants: tuple[str, ...]    # src/result/<variant>/row_level/oof_predictions.parquet
+
+
+TARGET_PATHS: tuple[TargetPath, ...] = (
+    TargetPath(
+        name='4pl',
+        qc_col='fit_status',
+        fit_tm_col='fit_Tm',
+        variants=('predict_4pl', 'predict_4pl_residual', 'predict_4pl_residual_with_conditions'),
+    ),
+    TargetPath(
+        name='tpp',
+        qc_col='tpp_status',
+        fit_tm_col='tpp_Tm',
+        variants=('predict_tpp', 'predict_tpp_residual', 'predict_tpp_residual_with_conditions'),
+    ),
+)
 
 
 def build_ma_to_source_file_map() -> dict[str, str]:
@@ -92,28 +117,30 @@ def load_published_tm(ma_to_file: dict[str, str]) -> pd.DataFrame:
     return pd.concat(rows, ignore_index=True)
 
 
-def load_oof_predictions() -> pd.DataFrame:
-    """各 model variant 的 OOF Tm_pred。OOF row order 對齊 parquet[fit_status=='ok']。
-    順帶把同 row 的 TPP 3-param fit 結果(tpp_Tm/tpp_R2/tpp_status)帶出來。"""
+def load_oof_for_target(tp: TargetPath) -> tuple[pd.DataFrame, list[str]]:
+    """各 variant 的 OOF Tm_pred,row 對齊 parquet[qc_col=='ok']。
+    回 (table_with_pred_cols, found_variants);找不到 OOF 的 variant 跳過(允許部分 variant 缺)。"""
     df = pd.read_parquet(PARQUET_PATH,
-                         columns=['source_file', 'Protein ID', 'fit_status', 'fit_Tm', 'fit_R2',
-                                  'tpp_Tm', 'tpp_R2', 'tpp_status'])
-    df_ok = df[df['fit_status'] == 'ok'].reset_index(drop=True)
-    out = df_ok[['source_file', 'Protein ID', 'fit_Tm', 'fit_R2',
-                 'tpp_Tm', 'tpp_R2', 'tpp_status']].copy()
+                         columns=['source_file', 'Protein ID', tp.qc_col, tp.fit_tm_col])
+    df_ok = df[df[tp.qc_col] == 'ok'].reset_index(drop=True)
+    out = df_ok[['source_file', 'Protein ID', tp.fit_tm_col]].copy()
+    print(f'  {tp.name}: {len(df_ok)} rows ({tp.qc_col}==ok)')
 
-    for variant in MODEL_VARIANTS:
+    found: list[str] = []
+    for variant in tp.variants:
         path = PREDICT_DIR / variant / 'row_level' / 'oof_predictions.parquet'
+        if not path.exists():
+            print(f'    [skip {variant}] OOF not found')
+            continue
         oof = pd.read_parquet(path)
         if len(oof) != len(df_ok):
             raise ValueError(f'{variant}: OOF rows {len(oof)} != df_ok {len(df_ok)}')
-        # 行序對齊驗證:Protein ID 應一致
-        mismatch = (oof['Protein ID'].values != df_ok['Protein ID'].values).sum()
-        if mismatch > 0:
-            raise ValueError(f'{variant}: Protein ID order mismatch in {mismatch} rows')
+        if (oof['Protein ID'].values != df_ok['Protein ID'].values).any():
+            raise ValueError(f'{variant}: Protein ID order mismatch with parquet[{tp.qc_col}==ok]')
         out[f'pred_{variant}'] = oof['Tm_pred'].to_numpy()
-
-    return out
+        found.append(variant)
+        print(f'    + {variant}')
+    return out, found
 
 
 def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
@@ -131,6 +158,60 @@ def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
     }
 
 
+def metrics_block(paired_qc: pd.DataFrame, tp: TargetPath, found_variants: list[str]) -> dict:
+    """單一 target set 的 metrics 區塊:fit_vs_pub + 各 variant pred_vs_pub / pred_vs_fit。"""
+    pub_tm = paired_qc['published_Tm'].to_numpy(dtype=np.float64)
+    fit_tm = paired_qc[tp.fit_tm_col].to_numpy(dtype=np.float64)
+    block: dict = {
+        'n_paired_qc': int(len(paired_qc)),
+        f'fit_{tp.name}_vs_published': compute_metrics(pub_tm, fit_tm),
+    }
+    for variant in found_variants:
+        pred = paired_qc[f'pred_{variant}'].to_numpy(dtype=np.float64)
+        block[f'pred[{variant}]_vs_published'] = compute_metrics(pub_tm, pred)
+        block[f'pred[{variant}]_vs_fit_{tp.name}'] = compute_metrics(fit_tm, pred)
+    return block
+
+
+def per_organism_block(paired_qc: pd.DataFrame, tp: TargetPath,
+                       found_variants: list[str], min_n: int = 50) -> dict:
+    """單一 target set 的 per-organism breakdown(僅列 n ≥ min_n)。"""
+    out: dict = {}
+    for org, sub in paired_qc.groupby('organism'):
+        if len(sub) < min_n:
+            continue
+        pub_o = sub['published_Tm'].to_numpy(dtype=np.float64)
+        fit_o = sub[tp.fit_tm_col].to_numpy(dtype=np.float64)
+        record: dict = {
+            'n': int(len(sub)),
+            f'fit_{tp.name}_vs_published': compute_metrics(pub_o, fit_o),
+        }
+        for variant in found_variants:
+            pred_o = sub[f'pred_{variant}'].to_numpy(dtype=np.float64)
+            record[f'pred[{variant}]_vs_published'] = compute_metrics(pub_o, pred_o)
+        out[str(org)] = record
+    return out
+
+
+def cross_set_shared_block(paired_4pl: pd.DataFrame, paired_tpp: pd.DataFrame) -> dict:
+    """4pl_ok ∩ tpp_ok ∩ pub 子集上的 fit_TPP 與 fit_4PL 對 published 的並排比較,
+    只用直接 fit 欄(不含預測)。"""
+    shared = paired_4pl[['source_file', 'Protein ID', 'fit_Tm', 'published_Tm']].merge(
+        paired_tpp[['source_file', 'Protein ID', 'tpp_Tm']],
+        on=['source_file', 'Protein ID'],
+        how='inner',
+    )
+    pub = shared['published_Tm'].to_numpy(dtype=np.float64)
+    return {
+        'n_shared': int(len(shared)),
+        'fit_4pl_vs_published': compute_metrics(pub, shared['fit_Tm'].to_numpy(dtype=np.float64)),
+        'fit_tpp_vs_published': compute_metrics(pub, shared['tpp_Tm'].to_numpy(dtype=np.float64)),
+        'tpp_vs_4pl[paired_delta]': compute_metrics(
+            shared['fit_Tm'].to_numpy(dtype=np.float64),
+            shared['tpp_Tm'].to_numpy(dtype=np.float64)),
+    }
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -138,97 +219,64 @@ def main() -> None:
     pub = load_published_tm(ma_to_file)
     print(f'\npublished rows: {len(pub)}')
     print(f'  with non-NaN Tm: {pub["published_Tm"].notna().sum()}')
-    print(f'  converged=True:  {(pub["pub_converged"] == True).sum()}')
 
-    pred = load_oof_predictions()
-    print(f'\nOOF rows: {len(pred)} (parquet fit_status==ok)')
-
-    # inner join on (source_file, Protein ID)
-    paired = pred.merge(
-        pub[['source_file', 'Protein ID', 'ma_id', 'published_Tm',
-             'pub_converged', 'pub_R2', 'pub_stability_class', 'pub_AUC']],
-        on=['source_file', 'Protein ID'],
-        how='inner',
-    )
-    print(f'\npaired rows (parquet ok ∩ S2): {len(paired)}')
-
-    # QC mask:published Tm 必須是 finite
-    qc_mask = paired['published_Tm'].notna() & np.isfinite(paired['published_Tm'])
-    print(f'  with finite published_Tm: {qc_mask.sum()}')
-
-    paired_qc = paired[qc_mask].reset_index(drop=True)
-    paired_qc.to_parquet(OUT_DIR / 'paired_per_row.parquet', index=False)
-    print(f'wrote {OUT_DIR / "paired_per_row.parquet"}')
-
-    pub_tm = paired_qc['published_Tm'].to_numpy(dtype=np.float64)
-    fit_tm = paired_qc['fit_Tm'].to_numpy(dtype=np.float64)
-
-    metrics: dict[str, dict] = {
-        'config': {
-            'n_paired_total': int(len(paired)),
-            'n_paired_qc': int(len(paired_qc)),
-            'qc_filter': 'parquet fit_status==ok AND published_Tm finite',
-            'matched_ma_ids': sorted(paired_qc['ma_id'].unique().tolist()),
-            'n_ma_ids_in_paired': int(paired_qc['ma_id'].nunique()),
-        },
-        # fit_Tm vs published_Tm:把 published 當 ground truth
-        'fit_vs_published': compute_metrics(pub_tm, fit_tm),
-    }
-
-    # TPP 3-param 比 fit_4PL,僅取 tpp_status=='ok' 的 row(同子集再算 fit 對比方便平行對照)
-    tpp_ok = paired_qc[(paired_qc['tpp_status'] == 'ok')
-                       & paired_qc['tpp_Tm'].notna()].reset_index(drop=True)
-    if len(tpp_ok):
-        pub_t = tpp_ok['published_Tm'].to_numpy(dtype=np.float64)
-        fit_t = tpp_ok['fit_Tm'].to_numpy(dtype=np.float64)
-        tpp_t = tpp_ok['tpp_Tm'].to_numpy(dtype=np.float64)
-        metrics['tpp_subset_n'] = int(len(tpp_ok))
-        metrics['tpp_vs_published'] = compute_metrics(pub_t, tpp_t)
-        metrics['fit_vs_published[tpp_ok_subset]'] = compute_metrics(pub_t, fit_t)
-        metrics['tpp_vs_fit[paired_delta]'] = compute_metrics(fit_t, tpp_t)
-
-    for variant in MODEL_VARIANTS:
-        pred_tm = paired_qc[f'pred_{variant}'].to_numpy(dtype=np.float64)
-        metrics[f'pred[{variant}]_vs_published'] = compute_metrics(pub_tm, pred_tm)
-        metrics[f'pred[{variant}]_vs_fit'] = compute_metrics(fit_tm, pred_tm)
-
-    # per-organism breakdown(藉 source_file 取 organism 標籤)
     df_meta = pd.read_parquet(PARQUET_PATH, columns=['source_file', 'organism']).drop_duplicates()
     sf_to_org = dict(zip(df_meta['source_file'], df_meta['organism']))
-    paired_qc['organism'] = paired_qc['source_file'].map(sf_to_org)
 
-    per_org: dict[str, dict] = {}
-    for org, sub in paired_qc.groupby('organism'):
-        if len(sub) < 50:
-            continue
-        pub_o = sub['published_Tm'].to_numpy(dtype=np.float64)
-        fit_o = sub['fit_Tm'].to_numpy(dtype=np.float64)
-        per_org[str(org)] = {
-            'n': int(len(sub)),
-            'fit_vs_published': compute_metrics(pub_o, fit_o),
-        }
-        sub_tpp = sub[(sub['tpp_status'] == 'ok') & sub['tpp_Tm'].notna()]
-        if len(sub_tpp) >= 50:
-            per_org[str(org)]['tpp_subset_n'] = int(len(sub_tpp))
-            per_org[str(org)]['tpp_vs_published'] = compute_metrics(
-                sub_tpp['published_Tm'].to_numpy(dtype=np.float64),
-                sub_tpp['tpp_Tm'].to_numpy(dtype=np.float64))
-        for variant in MODEL_VARIANTS:
-            pred_o = sub[f'pred_{variant}'].to_numpy(dtype=np.float64)
-            per_org[str(org)][f'pred[{variant}]_vs_published'] = compute_metrics(pub_o, pred_o)
-    metrics['per_organism'] = per_org
+    pub_cols = ['source_file', 'Protein ID', 'ma_id', 'published_Tm',
+                'pub_converged', 'pub_R2', 'pub_stability_class', 'pub_AUC']
+
+    metrics: dict = {
+        'config': {
+            'target_paths': [{'name': tp.name, 'qc_col': tp.qc_col, 'fit_tm_col': tp.fit_tm_col,
+                              'variants': list(tp.variants)} for tp in TARGET_PATHS],
+            'qc_filter': 'parquet[qc_col]==ok AND published_Tm finite',
+        },
+        'sets': {},
+        'per_organism': {},
+    }
+
+    paired_per_set: dict[str, pd.DataFrame] = {}
+    found_per_set: dict[str, list[str]] = {}
+    for tp in TARGET_PATHS:
+        print(f'\n=== load OOF for target_set={tp.name} ===')
+        oof_table, found = load_oof_for_target(tp)
+        paired = oof_table.merge(pub[pub_cols], on=['source_file', 'Protein ID'], how='inner')
+        qc = paired['published_Tm'].notna() & np.isfinite(paired['published_Tm'])
+        paired_qc = paired[qc].reset_index(drop=True)
+        paired_qc['organism'] = paired_qc['source_file'].map(sf_to_org)
+        paired_qc.to_parquet(OUT_DIR / f'paired_per_row_{tp.name}.parquet', index=False)
+        print(f'  paired_qc: {len(paired_qc)} rows -> wrote paired_per_row_{tp.name}.parquet')
+
+        metrics['sets'][tp.name] = metrics_block(paired_qc, tp, found)
+        metrics['sets'][tp.name]['matched_ma_ids'] = sorted(paired_qc['ma_id'].unique().tolist())
+        metrics['per_organism'][tp.name] = per_organism_block(paired_qc, tp, found)
+        paired_per_set[tp.name] = paired_qc
+        found_per_set[tp.name] = found
+
+    if '4pl' in paired_per_set and 'tpp' in paired_per_set:
+        metrics['cross_set_shared'] = cross_set_shared_block(
+            paired_per_set['4pl'], paired_per_set['tpp'])
 
     (OUT_DIR / 'metrics.json').write_text(json.dumps(metrics, indent=2), encoding='utf-8')
-    print(f'wrote {OUT_DIR / "metrics.json"}')
+    print(f'\nwrote {OUT_DIR / "metrics.json"}')
 
-    # 摘要打印
-    print('\n=== summary (n =', len(paired_qc), ') ===')
-    print(f'{"target":<55} {"RMSE":>7} {"MAE":>7} {"bias":>7} {"Pear":>6} {"Spear":>6} {"hit2C":>6}')
-    for k, v in metrics.items():
-        if not isinstance(v, dict) or 'RMSE' not in v:
-            continue
-        print(f'{k:<55} {v["RMSE"]:>7.3f} {v["MAE"]:>7.3f} {v["bias_mean"]:>+7.3f} '
-              f'{v["Pearson"]:>6.3f} {v["Spearman"]:>6.3f} {v["hit_2C"]:>6.3f}')
+    print('\n=== summary ===')
+    print(f'{"target":<55} {"n":>7} {"RMSE":>7} {"MAE":>7} {"bias":>7} {"Pear":>6} {"Spear":>6} {"hit2C":>6}')
+    for set_name, block in metrics['sets'].items():
+        for k, v in block.items():
+            if not isinstance(v, dict) or 'RMSE' not in v:
+                continue
+            label = f'[{set_name}] {k}'
+            print(f'{label:<55} {v["n"]:>7d} {v["RMSE"]:>7.3f} {v["MAE"]:>7.3f} '
+                  f'{v["bias_mean"]:>+7.3f} {v["Pearson"]:>6.3f} {v["Spearman"]:>6.3f} {v["hit_2C"]:>6.3f}')
+    if 'cross_set_shared' in metrics:
+        print(f'\n--- cross_set_shared (4pl_ok ∩ tpp_ok ∩ pub, n={metrics["cross_set_shared"]["n_shared"]}) ---')
+        for k, v in metrics['cross_set_shared'].items():
+            if not isinstance(v, dict) or 'RMSE' not in v:
+                continue
+            print(f'{k:<55} {v["n"]:>7d} {v["RMSE"]:>7.3f} {v["MAE"]:>7.3f} '
+                  f'{v["bias_mean"]:>+7.3f} {v["Pearson"]:>6.3f} {v["Spearman"]:>6.3f} {v["hit_2C"]:>6.3f}')
 
 
 if __name__ == '__main__':

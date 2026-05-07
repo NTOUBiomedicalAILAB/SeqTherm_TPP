@@ -1,0 +1,359 @@
+{
+  "sources": {
+    "no_cond": "src/result/predict_tpp_residual/row_level/oof_predictions.parquet",
+    "with_cond": "src/result/predict_tpp_residual_with_conditions/row_level/oof_predictions.parquet"
+  },
+  "n_paired_rows": 181090,
+  "n_proteins_ge_2_row": 37102,
+  "overall": {
+    "plateau": {
+      "no": {
+        "RMSE": 0.12407724160411153,
+        "MAE": 0.087226638417788,
+        "R2": 0.24285698382054066,
+        "Spearman": 0.48743677476848973
+      },
+      "wc": {
+        "RMSE": 0.11307000358190061,
+        "MAE": 0.07756369111743266,
+        "R2": 0.37123483518460476,
+        "Spearman": 0.6020729098404953
+      },
+      "delta": {
+        "RMSE": -0.011007238022210916,
+        "MAE": -0.009662947300355329,
+        "R2": 0.1283778513640641,
+        "Spearman": 0.1146361350720056
+      }
+    },
+    "a": {
+      "no": {
+        "RMSE": 34170.63671597965,
+        "MAE": 18982.698980668833,
+        "R2": 0.07384074968356824,
+        "Spearman": 0.4119948267955778
+      },
+      "wc": {
+        "RMSE": 33051.71430953552,
+        "MAE": 17659.00310785316,
+        "R2": 0.13350211589732175,
+        "Spearman": 0.5255728573224211
+      },
+      "delta": {
+        "RMSE": -1118.9224064441296,
+        "MAE": -1323.6958728156715,
+        "R2": 0.05966136621375351,
+        "Spearman": 0.11357803052684329
+      }
+    },
+    "b": {
+      "no": {
+        "RMSE": 104.86188570337175,
+        "MAE": 58.461662435778024,
+        "R2": 0.060674868818006766,
+        "Spearman": 0.3983614190559326
+      },
+      "wc": {
+        "RMSE": 101.3938273054067,
+        "MAE": 54.43506652493892,
+        "R2": 0.12177934197489149,
+        "Spearman": 0.5137765936616592
+      },
+      "delta": {
+        "RMSE": -3.468058397965052,
+        "MAE": -4.026595910839106,
+        "R2": 0.06110447315688472,
+        "Spearman": 0.11541517460572659
+      }
+    },
+    "Tm": {
+      "no": {
+        "RMSE": 4.355654386255059,
+        "MAE": 3.3595022749946963,
+        "R2": 0.6749459555431576,
+        "Spearman": 0.6003840372428946
+      },
+      "wc": {
+        "RMSE": 3.961647719950645,
+        "MAE": 3.0257578879103435,
+        "R2": 0.7310940208721588,
+        "Spearman": 0.7208546138638585
+      },
+      "delta": {
+        "RMSE": -0.3940066663044144,
+        "MAE": -0.33374438708435283,
+        "R2": 0.056148065329001184,
+        "Spearman": 0.12047057662096394
+      }
+    }
+  },
+  "protein_level_spearman": {
+    "plateau": {
+      "n_proteins": 44983.0,
+      "no": 0.5604444221277791,
+      "wc": 0.616267642117976,
+      "delta": 0.055823219990196904
+    },
+    "a": {
+      "n_proteins": 44983.0,
+      "no": 0.46843180152009295,
+      "wc": 0.5623015481304896,
+      "delta": 0.09386974661039665
+    },
+    "b": {
+      "n_proteins": 44983.0,
+      "no": 0.45228034282080937,
+      "wc": 0.5481076954448111,
+      "delta": 0.09582735262400172
+    },
+    "Tm": {
+      "n_proteins": 44983.0,
+      "no": 0.6708360006344315,
+      "wc": 0.7374824364141992,
+      "delta": 0.0666464357797677
+    }
+  },
+  "per_organism_protein_spearman_Tm": [
+    {
+      "organism": "Bacillus subtilis",
+      "n_proteins": 1529,
+      "Tm_spearman_protein_no": -0.04847100601813176,
+      "Tm_spearman_protein_wc": 0.1969380333286791,
+      "Tm_spearman_protein_delta": 0.24540903934681085
+    },
+    {
+      "organism": "Geobacillus stearothermophilus",
+      "n_proteins": 537,
+      "Tm_spearman_protein_no": -0.020022909894464456,
+      "Tm_spearman_protein_wc": 0.11620607134300445,
+      "Tm_spearman_protein_delta": 0.1362289812374689
+    },
+    {
+      "organism": "Picrophilus torridus",
+      "n_proteins": 786,
+      "Tm_spearman_protein_no": 0.04588073013103132,
+      "Tm_spearman_protein_wc": 0.06847872069417639,
+      "Tm_spearman_protein_delta": 0.02259799056314507
+    },
+    {
+      "organism": "Oleispira antarctica",
+      "n_proteins": 1509,
+      "Tm_spearman_protein_no": 0.05636005556825465,
+      "Tm_spearman_protein_wc": 0.04728438860035861,
+      "Tm_spearman_protein_delta": -0.009075666967896044
+    },
+    {
+      "organism": "Thermus thermophilus",
+      "n_proteins": 1006,
+      "Tm_spearman_protein_no": 0.0730474762271278,
+      "Tm_spearman_protein_wc": 0.22085589132124436,
+      "Tm_spearman_protein_delta": 0.14780841509411657
+    },
+    {
+      "organism": "Arabidopsis thaliana",
+      "n_proteins": 3072,
+      "Tm_spearman_protein_no": 0.10054871214190779,
+      "Tm_spearman_protein_wc": 0.2567629853127933,
+      "Tm_spearman_protein_delta": 0.1562142731708855
+    },
+    {
+      "organism": "Danio rerio",
+      "n_proteins": 4411,
+      "Tm_spearman_protein_no": 0.10854868930701764,
+      "Tm_spearman_protein_wc": 0.14986276708841004,
+      "Tm_spearman_protein_delta": 0.0413140777813924
+    },
+    {
+      "organism": "Escherichia coli",
+      "n_proteins": 1894,
+      "Tm_spearman_protein_no": 0.1223632764467466,
+      "Tm_spearman_protein_wc": 0.34152504054660077,
+      "Tm_spearman_protein_delta": 0.21916176409985416
+    },
+    {
+      "organism": "Drosophila melanogaster",
+      "n_proteins": 1619,
+      "Tm_spearman_protein_no": 0.1350069756433976,
+      "Tm_spearman_protein_wc": 0.24389125962187222,
+      "Tm_spearman_protein_delta": 0.10888428397847463
+    },
+    {
+      "organism": "Mus musculus",
+      "n_proteins": 7302,
+      "Tm_spearman_protein_no": 0.22370572931957627,
+      "Tm_spearman_protein_wc": 0.291608887184392,
+      "Tm_spearman_protein_delta": 0.06790315786481571
+    },
+    {
+      "organism": "Caenorhabditis elegans",
+      "n_proteins": 3600,
+      "Tm_spearman_protein_no": 0.2595164777058513,
+      "Tm_spearman_protein_wc": 0.28310202576572474,
+      "Tm_spearman_protein_delta": 0.02358554805987345
+    },
+    {
+      "organism": "Homo sapiens",
+      "n_proteins": 15347,
+      "Tm_spearman_protein_no": 0.28634300334425017,
+      "Tm_spearman_protein_wc": 0.5119612070128651,
+      "Tm_spearman_protein_delta": 0.2256182036686149
+    },
+    {
+      "organism": "Saccharomyces cerevisiae",
+      "n_proteins": 2371,
+      "Tm_spearman_protein_no": 0.3096754311408149,
+      "Tm_spearman_protein_wc": 0.42150026039431715,
+      "Tm_spearman_protein_delta": 0.11182482925350223
+    }
+  ],
+  "per_protein_delta_percentiles": {
+    "plateau": {
+      "10": {
+        "delta_rmse": -0.04495645241919106,
+        "delta_pred_std": 0.0,
+        "delta_resid_std": -0.020736921157968484
+      },
+      "25": {
+        "delta_rmse": -0.0198198966325952,
+        "delta_pred_std": 0.0,
+        "delta_resid_std": -6.938893903907228e-18
+      },
+      "50": {
+        "delta_rmse": -0.0035656355046952,
+        "delta_pred_std": 0.0,
+        "delta_resid_std": 0.0
+      },
+      "75": {
+        "delta_rmse": 0.007777076622179281,
+        "delta_pred_std": 0.018930408858245023,
+        "delta_resid_std": 0.0
+      },
+      "90": {
+        "delta_rmse": 0.024272871085453722,
+        "delta_pred_std": 0.057681981852405494,
+        "delta_resid_std": 0.0010751579676531767
+      },
+      "95": {
+        "delta_rmse": 0.039125048267260466,
+        "delta_pred_std": 0.08540188762368016,
+        "delta_resid_std": 0.010692244193712347
+      },
+      "99": {
+        "delta_rmse": 0.07781538218665653,
+        "delta_pred_std": 0.13823681684240952,
+        "delta_resid_std": 0.04383166983971797
+      }
+    },
+    "a": {
+      "10": {
+        "delta_rmse": -7106.69215321674,
+        "delta_pred_std": 0.0,
+        "delta_resid_std": -3184.5044851177304
+      },
+      "25": {
+        "delta_rmse": -3374.6420614330677,
+        "delta_pred_std": 0.0,
+        "delta_resid_std": -2.2737367544323206e-13
+      },
+      "50": {
+        "delta_rmse": -772.1732502645596,
+        "delta_pred_std": 0.0,
+        "delta_resid_std": 0.0
+      },
+      "75": {
+        "delta_rmse": 1103.1134592159606,
+        "delta_pred_std": 5497.867829106677,
+        "delta_resid_std": 0.0
+      },
+      "90": {
+        "delta_rmse": 3691.733384666857,
+        "delta_pred_std": 8710.287135273911,
+        "delta_resid_std": 405.90985489447206
+      },
+      "95": {
+        "delta_rmse": 5881.269836326643,
+        "delta_pred_std": 11252.866811564154,
+        "delta_resid_std": 2511.404725508571
+      },
+      "99": {
+        "delta_rmse": 11720.365774924683,
+        "delta_pred_std": 17882.689147427827,
+        "delta_resid_std": 8780.33778737565
+      }
+    },
+    "b": {
+      "10": {
+        "delta_rmse": -21.91308922169931,
+        "delta_pred_std": 0.0,
+        "delta_resid_std": -9.742678093156824
+      },
+      "25": {
+        "delta_rmse": -10.422571058960695,
+        "delta_pred_std": 0.0,
+        "delta_resid_std": -8.881784197001252e-16
+      },
+      "50": {
+        "delta_rmse": -2.396268915254306,
+        "delta_pred_std": 0.0,
+        "delta_resid_std": 0.0
+      },
+      "75": {
+        "delta_rmse": 3.510754713727212,
+        "delta_pred_std": 16.865205201367196,
+        "delta_resid_std": 0.0
+      },
+      "90": {
+        "delta_rmse": 11.46615846381408,
+        "delta_pred_std": 26.766639084520847,
+        "delta_resid_std": 1.2904929169535457
+      },
+      "95": {
+        "delta_rmse": 18.138515917366046,
+        "delta_pred_std": 34.674929979531164,
+        "delta_resid_std": 7.786705009777087
+      },
+      "99": {
+        "delta_rmse": 36.30930573480525,
+        "delta_pred_std": 55.36556325736548,
+        "delta_resid_std": 27.00760298961913
+      }
+    },
+    "Tm": {
+      "10": {
+        "delta_rmse": -1.7663918973797068,
+        "delta_pred_std": 0.0,
+        "delta_resid_std": -0.9602063176519797
+      },
+      "25": {
+        "delta_rmse": -0.9317172034826761,
+        "delta_pred_std": 0.0,
+        "delta_resid_std": -0.006624960439033656
+      },
+      "50": {
+        "delta_rmse": -0.23546934500557648,
+        "delta_pred_std": 0.0,
+        "delta_resid_std": 0.0
+      },
+      "75": {
+        "delta_rmse": 0.3597921595575937,
+        "delta_pred_std": 0.8122411089898376,
+        "delta_resid_std": 0.0
+      },
+      "90": {
+        "delta_rmse": 1.029798435089498,
+        "delta_pred_std": 1.8648872021092617,
+        "delta_resid_std": 1.1102230246251565e-16
+      },
+      "95": {
+        "delta_rmse": 1.5290171061062496,
+        "delta_pred_std": 2.290769303724648,
+        "delta_resid_std": 0.3131006989317735
+      },
+      "99": {
+        "delta_rmse": 2.832560473781576,
+        "delta_pred_std": 3.3165900752409403,
+        "delta_resid_std": 1.1524763893646919
+      }
+    }
+  }
+}

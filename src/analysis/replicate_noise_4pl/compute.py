@@ -25,7 +25,7 @@
   tm_residual_std_per_organism_*.csv — 每 organism 的殘差 spread summary
   summary.json                      — 全集百分位(原始 + 殘差,兩 collapse 規則)
 
-執行:.venv/Scripts/python.exe src/analysis/replicate_noise/compute.py
+執行:.venv/Scripts/python.exe src/analysis/replicate_noise_4pl/compute.py
 """
 from __future__ import annotations
 
