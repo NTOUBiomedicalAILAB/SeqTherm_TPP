@@ -1,0 +1,37 @@
+{
+  "config": {
+    "n_sample_target": 3000,
+    "seed": 0,
+    "n_paired_ok": 2994
+  },
+  "4PL_vs_published": {
+    "label": "4PL vs published",
+    "n": 2994,
+    "RMSE": 3.586673579077793,
+    "MAE": 2.3605191010622772,
+    "bias_mean": -0.9204461432614618,
+    "bias_std": 3.466555388308372,
+    "bias_median": -0.7778035379453847,
+    "Pearson": 0.8755349866164358
+  },
+  "3param_TPP_vs_published": {
+    "label": "3param TPP vs published",
+    "n": 2994,
+    "RMSE": 2.7340821820639265,
+    "MAE": 1.7909325280564128,
+    "bias_mean": -0.409145450961904,
+    "bias_std": 2.7032952813624753,
+    "bias_median": -0.4764103736454146,
+    "Pearson": 0.9154742732938211
+  },
+  "3param_TPP_vs_4PL": {
+    "label": "3param TPP vs 4PL (paired delta)",
+    "n": 2994,
+    "RMSE": 1.7942862983571162,
+    "MAE": 1.0364771739021872,
+    "bias_mean": 0.5113006922995577,
+    "bias_std": 1.7198938695530241,
+    "bias_median": 0.27264147118127013,
+    "Pearson": 0.9716513458916716
+  }
+}
