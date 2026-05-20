@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-05-07
+
 ### Added
 
 - `src/data/raw_proteinGroups_meta.parquet` 新增 `tpp_plateau / tpp_a / tpp_b / tpp_Tm / tpp_R2 / tpp_status` 六欄,schema 45 → 51 欄。每 row 用 Savitski 2014 / Bioconductor TPP package 的 3-param sigmoid `f(T_K) = (1 - plateau) / (1 + exp(-(a/T_K - b))) + plateau` 擬合(內部 Kelvin),`tpp_Tm = a/b - 273.15`。**181,090 列(65.15%)`tpp_status='ok'`**。tpp_Tm median 49.69 °C、tpp_R2 median 0.965。
@@ -91,6 +93,8 @@ Hotfix:Meltome Atlas 資料的兩個方向性問題(K562_EMBL_OS_TUM 內部 lab 
 - `requirements.txt`:鎖定推論環境依賴(torch 2.7+cu128、esm 3.2.1 等)。
 - `.gitattributes`:以 Git LFS 追蹤 `src/data/*.npy`。
 
-[Unreleased]: http://100.124.213.119:6610/SeqTherm_TPP/~compare?from=v0.2.0&to=main
+[Unreleased]: http://100.124.213.119:6610/SeqTherm_TPP/~compare?from=v1.0.0&to=main
+[1.0.0]: http://100.124.213.119:6610/SeqTherm_TPP/~tags/v1.0.0
+[0.2.1]: http://100.124.213.119:6610/SeqTherm_TPP/~tags/v0.2.1
 [0.2.0]: http://100.124.213.119:6610/SeqTherm_TPP/~tags/v0.2.0
 [0.1.0]: http://100.124.213.119:6610/SeqTherm_TPP/~tags/v0.1.0
