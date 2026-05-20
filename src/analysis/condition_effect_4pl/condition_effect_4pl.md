@@ -134,7 +134,7 @@ Tm:Spearman_row 0.623 → 0.713(Δ +0.090)、Spearman_protein 0.689 → 0.743(Δ
 ## 重現
 
 ```bash
-.venv/Scripts/python.exe src/analysis/condition_effect/compute.py
+.venv/Scripts/python.exe src/analysis/condition_effect_4pl/compute.py
 ```
 
 ## 輸出檔

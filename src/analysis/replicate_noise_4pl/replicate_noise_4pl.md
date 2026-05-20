@@ -103,7 +103,7 @@ hotfix 後 Homo sapiens 殘差降幅由 −0.49 擴大至 −0.67,顯示 canonic
 ## 重現
 
 ```bash
-.venv/Scripts/python.exe src/analysis/replicate_noise/compute.py
+.venv/Scripts/python.exe src/analysis/replicate_noise_4pl/compute.py
 ```
 
 ## 輸出檔

@@ -1,24 +1,21 @@
-"""Effect of adding experimental conditions on predict_4pl_residual.
+"""Effect of adding experimental conditions on predict_tpp_residual。
 
-對照 (no_cond) vs (with_cond) 兩版 5-fold OOF row-level 預測。兩 oof row 順序與
-四個 *_true 欄位已驗證完全一致(162,268 列),可做 row-by-row 配對。
+對照 (no_cond) vs (with_cond) 兩版 5-fold OOF row-level 預測,structure 對齊
+condition_effect_4pl(只是換 target set)。兩 oof row 順序與四個 *_true 欄位
+應完全一致(load_paired_rows 會 assert),才能做 row-by-row 配對。
 
-對 4 個 target(baseline / plateau / slope / Tm)各算:
+對 4 個 target(plateau / a / b / Tm)各算:
 
-  overall(全 162,268 列)
+  overall(全 paired rows)
     RMSE / MAE / R² / Spearman(no_cond / with_cond / Δ)
 
-  per-protein(≥ 2 row,32,633 蛋白)
-    pred_std         — 同 Protein ID pred std(配對前後)
-    residual_std     — 同 Protein ID residual std(配對前後)
-    rmse             — 同 Protein ID √mean(residual²)(配對前後)
-    Δ 欄              — with_cond − no_cond,負值表示加入條件後降低
-    pred_varies_flag — pred_std > 1e-6,前後分別計
+  per-protein(≥ 2 row)
+    pred_std / residual_std / rmse(配對前後 + Δ)
 
   per-organism(13)
     中位 rmse / 中位 pred_std / pred_varies 比例,前後對照
 
-執行:.venv/Scripts/python.exe src/analysis/condition_effect/compute.py
+執行:.venv/Scripts/python.exe src/analysis/condition_effect_tpp/compute.py
 """
 from __future__ import annotations
 
@@ -32,12 +29,13 @@ import pandas as pd
 from scipy.stats import spearmanr
 
 ROOT = Path(__file__).resolve().parents[3]
-NO_COND = ROOT / 'src' / 'result' / 'predict_4pl_residual' / 'row_level' / 'oof_predictions.parquet'
-WITH_COND = (ROOT / 'src' / 'result' / 'predict_4pl_residual_with_conditions'
+NO_COND = ROOT / 'src' / 'result' / 'predict_tpp_residual' / 'row_level' / 'oof_predictions.parquet'
+WITH_COND = (ROOT / 'src' / 'result' / 'predict_tpp_residual_with_conditions'
              / 'row_level' / 'oof_predictions.parquet')
 OUT_DIR = Path(__file__).resolve().parent
 
-TARGETS = ['baseline', 'plateau', 'slope', 'Tm']
+# TPP OOF 直接欄位是 plateau/a/b;Tm 由 train_curve_predictor 從 a/b 推導後一併寫入
+TARGETS = ['plateau', 'a', 'b', 'Tm']
 PERCENTILES = [10, 25, 50, 75, 90, 95, 99]
 PRED_VARIES_EPS = 1e-6
 
@@ -205,8 +203,8 @@ def per_organism_protein_spearman(per_protein_median: pd.DataFrame) -> pd.DataFr
     return pd.DataFrame(rows).sort_values('Tm_spearman_protein_no').reset_index(drop=True)
 
 
-def report_overall(metrics: dict, protein_spearman: dict) -> None:
-    print('\n=== overall (162,268 rows) ===')
+def report_overall(metrics: dict, protein_spearman: dict, n_rows: int) -> None:
+    print(f'\n=== overall ({n_rows:,} rows) ===')
     print(f'{"target":<10s}  {"metric":<10s}  {"no_cond":>10s}  {"with_cond":>10s}  {"Δ":>10s}')
     for target in TARGETS:
         for metric in ('RMSE', 'MAE', 'R2', 'Spearman'):
@@ -221,7 +219,7 @@ def report_overall(metrics: dict, protein_spearman: dict) -> None:
 
 
 def report_per_protein(per_protein: pd.DataFrame) -> None:
-    print('\n=== per-protein paired (32,633 ≥ 2 row proteins) — Tm only ===')
+    print(f'\n=== per-protein paired ({len(per_protein):,} ≥ 2 row proteins) — Tm only ===')
     n = len(per_protein)
     n_improved = int((per_protein['Tm_delta_rmse'] < 0).sum())
     n_worse = int((per_protein['Tm_delta_rmse'] > 0).sum())
@@ -265,7 +263,7 @@ def main() -> None:
     metrics = overall_metrics(paired)
     per_protein_median = protein_level_medians(paired)
     protein_spearman = protein_level_spearman(per_protein_median)
-    report_overall(metrics, protein_spearman)
+    report_overall(metrics, protein_spearman, n_rows=len(paired))
 
     organism_protein_spearman = per_organism_protein_spearman(per_protein_median)
     print('\n=== per-organism Tm Spearman_protein (sorted by no_cond ascending) ===')
