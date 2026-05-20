@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `src/data/.afdb_cif/`:50,251 個 AlphaFold v6 monomer structure(`.cif.gz`),涵蓋 dataset 中 56,670 個 UniProt accession 的 88.8%。Per-organism 覆蓋率:Geobacillus stearothermophilus 0.1%、Danio rerio 55.9%、其餘 11 物種 95.0–99.9%。透過 Git LFS 入庫(總計 4.8 GB),`.gitattributes` 加 `src/data/.afdb_cif/*.cif.gz filter=lfs diff=lfs merge=lfs -text` 規則。
+
 ## [1.0.0] - 2026-05-07
 
 ### Added
