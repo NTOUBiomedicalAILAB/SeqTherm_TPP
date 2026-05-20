@@ -9,6 +9,7 @@
 ### Added
 
 - `src/data/.afdb_cif/`:50,251 個 AlphaFold v6 monomer structure(`.cif.gz`),涵蓋 dataset 中 56,670 個 UniProt accession 的 88.8%。Per-organism 覆蓋率:Geobacillus stearothermophilus 0.1%、Danio rerio 55.9%、其餘 11 物種 95.0–99.9%。透過 Git LFS 入庫(總計 4.8 GB),`.gitattributes` 加 `src/data/.afdb_cif/*.cif.gz filter=lfs diff=lfs merge=lfs -text` 規則。
+- `doc/exploration/`(11 個 markdown 檔):v1.0.0 release 後在 `dev/SSW020` 上的探索性實驗紀錄。`00_summary.md` 列共用 hyperparams、各章索引與 9 點最終結論;01–10 各檔分別涵蓋 cross-species LOO、triplet median-Tm classification、per-target within-organism R²、loss design ablation、scalar feature additions、predicted curve visualization、AFDB 14 維結構特徵 ablation、single vs multi-task heads、curve→IDP stacked classifier、ESM-C→IDP direct classifier。01–06 段對應實驗腳本與 OOF 已收尾刪除;07–10 段結果(`src/result/eval_*/`)留存於本地,腳本未入庫。
 
 ## [1.0.0] - 2026-05-07
 
